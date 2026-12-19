@@ -1,0 +1,55 @@
+diff --git a/source/abi.h b/source/abi.h
+index 2bf47cc..6242ee2 100644
+--- a/source/abi.h
++++ b/source/abi.h
+@@ -17,6 +17,8 @@
+ 
+ #define UAM2_BUF_DESC_SIZE    0x10
+ 
++// Descriptor set of the raw texture handle arrays (lower_abi.c raw_handle).
++#define UAM2_RAW_HANDLE_SET 7
+ #define UAM2_TEXTURE_HANDLE_OFFSET(_id) (0x20  + (_id)*8)
+ #define UAM2_IMAGE_HANDLE_OFFSET(_id)   (0x120 + (_id)*8)
+ 
+diff --git a/source/lower_abi.c b/source/lower_abi.c
+index cb7cc38..347d0b3 100644
+--- a/source/lower_abi.c
++++ b/source/lower_abi.c
+@@ -83,8 +83,27 @@ static nir_def* deref_binding(nir_builder* b, nir_deref_instr* deref)
+ 	return nir_iadd(b, base, elem);
+ }
+ 
++// Raw handles (deko3d's bindless form, for GLSL written for uam's GL_ARB_bindless_texture): an array of samplers in
++// descriptor set UAM2_RAW_HANDLE_SET is not a table of bindings: element i is the texture handle i itself
++// (image id | sampler id << 20), as sampler2D(uvec2(i, 0)) gives under GL_ARB_bindless_texture.
++static nir_def* raw_handle(nir_deref_instr* deref)
++{
++	if (deref->deref_type != nir_deref_type_array)
++		return NULL;
++	nir_deref_instr* parent = nir_deref_instr_parent(deref);
++	if (!parent || parent->deref_type != nir_deref_type_var || parent->var->data.descriptor_set != UAM2_RAW_HANDLE_SET)
++		return NULL;
++	return deref->arr.index.ssa;
++}
++
+ static nir_def* load_handle(nir_builder* b, nir_deref_instr* deref, bool image)
+ {
++	if (!image)
++	{
++		nir_def* raw = raw_handle(deref);
++		if (raw)
++			return nir_u2u32(b, raw);
++	}
+ 	nir_def* binding = deref_binding(b, deref);
+ 	unsigned base = image ? UAM2_IMAGE_HANDLE_OFFSET(0) : UAM2_TEXTURE_HANDLE_OFFSET(0);
+ 	return ldc(b, 1, 32, UAM2_HANDLE_CBUF, nir_iadd_imm(b, nir_imul_imm(b, binding, 8), base));
+@@ -283,6 +302,9 @@ bool uam2_check_abi(nir_shader* nir, struct uam2_log* log)
+ 			ok = false;
+ 			continue;
+ 		}
++		if (var->data.descriptor_set == UAM2_RAW_HANDLE_SET && var->data.mode == nir_var_uniform &&
++			glsl_type_is_array(var->type) && glsl_type_is_sampler(glsl_without_array(var->type)))
++			continue;  // raw handles (raw_handle): no bindings
+ 		if (var->data.descriptor_set != 0)
+ 		{
+ 			uam2_logf(log, "error: '%s' must be in descriptor set 0\n", var_name(var));

@@ -10,6 +10,8 @@
 #include <glslang/Public/ShaderLang.h>
 #include <glslang/SPIRV/GlslangToSpv.h>
 
+#include <atomic>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <mutex>
@@ -19,9 +21,25 @@ static_assert(int(Stage::Vertex) == Uam2rtStage_Vertex && int(Stage::TessCtrl) =
               int(Stage::TessEval) == Uam2rtStage_TessEval && int(Stage::Geometry) == Uam2rtStage_Geometry &&
               int(Stage::Fragment) == Uam2rtStage_Fragment && int(Stage::Compute) == Uam2rtStage_Compute);
 namespace {
-std::mutex g_mutex;
-bool g_glslang = false;
-bool g_uam2 = false;
+std::mutex g_mutex;  // init and shutdown only: compiles run in parallel (glslang once initialized, and uam2rt, are
+                     // reentrant: NAK's compiler is shared read-only), as the pre-pass's three threads ask
+std::atomic<bool> g_glslang{false};
+std::atomic<bool> g_uam2{false};
+
+// ff13 port: the first failing shaders, whole (the GLSL glslang was given), in the log folder: uam2_failed.txt.
+extern "C" const char* RexSwitchLogDir(void);
+std::atomic<int> g_dumped{0};
+void dump_failure(const std::string& src, const std::string& log) {
+    if (g_dumped.fetch_add(1) >= 6) return;
+    static std::mutex m;
+    std::lock_guard lock(m);
+    const char* dir = RexSwitchLogDir();
+    const std::string path = std::string(dir && *dir ? dir : "sdmc:/") + "uam2_failed.txt";
+    if (FILE* f = std::fopen(path.c_str(), "a")) {
+        std::fprintf(f, "==== failure\n%s\n---- GLSL\n%s\n", log.c_str(), src.c_str());
+        std::fclose(f);
+    }
+}
 
 bool to_spirv(Stage stage, const char* glsl, std::vector<uint32_t>* words, std::string* log) {
     const EShLanguage lang = stage == Stage::Vertex     ? EShLangVertex
@@ -41,12 +59,14 @@ bool to_spirv(Stage stage, const char* glsl, std::vector<uint32_t>* words, std::
     const EShMessages messages = static_cast<EShMessages>(EShMsgSpvRules | EShMsgVulkanRules);
     if (!shader.parse(GetDefaultResources(), 460, false, messages)) {
         *log = std::string("glslang: ") + shader.getInfoLog() + shader.getInfoDebugLog();
+        dump_failure(src, *log);
         return false;
     }
     glslang::TProgram program;
     program.addShader(&shader);
     if (!program.link(messages)) {
         *log = std::string("glslang: ") + program.getInfoLog();
+        dump_failure(src, *log);
         return false;
     }
     glslang::SpvOptions options;
@@ -94,7 +114,6 @@ void shutdown() {
 
 Result compile(Stage stage, const char* glsl, int) {  // no flag sets: one compile path
     Result r;
-    std::lock_guard lock(g_mutex);
     if (!g_glslang || !g_uam2) {
         r.log = !g_glslang ? "glslang: not initialized" : "uam2rt: not initialized";
         return r;
@@ -117,6 +136,7 @@ Result compile(Stage stage, const char* glsl, int) {  // no flag sets: one compi
         r.ok = !r.dksh.empty();
         r.path = r.ok ? 0 : -1;
     }
+    if (!r.ok) dump_failure(swdk_s2::vulkan_glsl(glsl), r.log);
     return r;
 }
 
