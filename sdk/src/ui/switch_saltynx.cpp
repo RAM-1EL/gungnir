@@ -927,3 +927,8 @@ extern "C" void RexSwitchSaltyNxEnable(int enabled) {
 }
 
 #endif  // REX_PLATFORM_SWITCH
+
+#if REX_PLATFORM_SWITCH2
+// Switch 2 port: no SaltyNX; the renderer's resolution report goes nowhere.
+extern "C" void RexSwitchSaltyNxResolutions(const uint64_t*, const uint64_t*) {}
+#endif

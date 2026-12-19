@@ -252,3 +252,11 @@ void ExceptionHandler::Uninstall(Handler fn, void* data) {
 }  // namespace rex::arch
 
 #endif  // REX_PLATFORM_SWITCH2
+
+// ff13 port: the Switch 1 handler's diagnostics that fnxf_xiii's renderer and stall report read. No CPU fault reaches
+// this process on kaiHEN: the hook is never called and the fault loop counters stay 0.
+extern "C" {
+bool (*g_rex_fault_probe_hook)(uint64_t far, uint64_t pc, bool is_write) = nullptr;
+volatile uint64_t g_rex_fault_loop_far = 0, g_rex_fault_loop_pc = 0, g_rex_fault_loop_count = 0, g_rex_fault_loop_tick = 0;
+volatile uint32_t g_rex_fault_loop_esr = 0;
+}
