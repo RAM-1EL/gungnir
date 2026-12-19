@@ -1489,7 +1489,13 @@ void D3DDevice_Swap_hook(u32 device_va, u32 front_buffer, u32 parameters) {
     core_layout_done = true;
 #if REX_PLATFORM_SWITCH
     if (REXCVAR_GET(fnxf_xiii_renut_core_layout)) {
+#if REX_PLATFORM_SWITCH2
+      // ff13 Switch 2 port (2026-12-20): the other guest threads on cores 2-5 (preferring 2), as Murasama (MGR) and
+      // Trishula place theirs; core 1 stays the render thread's.
+      const uint32_t moved = RexSetGuestThreadCoreLayout(0, 0x3C, 2);
+#else
       const uint32_t moved = RexSetGuestThreadCoreLayout(0, 0x6, 2);
+#endif
       if (REXCVAR_GET(log_diagnostics)) RGPU_INFO("[renut] fnxf_xiii_renut_core_layout: the thread that calls Swap on core 0 (the module's main thread: {}), "
                 "the other guest threads on cores 1-2 ({} threads set)",
                 RexGuestLayoutCallerIsMain() ? "yes" : "no", moved);

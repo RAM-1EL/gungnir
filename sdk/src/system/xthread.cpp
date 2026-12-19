@@ -77,7 +77,19 @@ REXCVAR_DEFINE_BOOL(ignore_thread_affinities, true, "Kernel",
 // 2026-10-25 later: the vfx threads on cores 0-2 (mask 7): the main thread waits for them at their barrier, so core 0 is
 // free then; their waits for each other inside a round 130 -> 50-60 us, a round ~1.06 -> ~0.7-0.87 ms, the main
 // thread's wait for them ~0.2 ms less a call (walk and fight, [syncwait]).
-REXCVAR_DEFINE_STRING(switch_guest_thread_cores, "829E0338:4,82795650:6,82793F78:7", "Kernel",
+// ff13 Switch 2 port (2026-12-20): six cores. The core-2 worker stays on core 2, the job workers get cores 2-5 (0x3C, the
+// other guest threads' cores: the render thread keeps core 1 to itself), the vfx threads cores 0 and 2-5 (0x3D: core 0
+// while the main thread waits for them at their barrier, as on the Switch 1). Masks up to 0x3F (kGuestCoreMaskAll).
+#if REX_PLATFORM_SWITCH2
+#define FF13_GUEST_THREAD_CORES "829E0338:4,82795650:3C,82793F78:3D"
+#define FF13_AUDIO_THREAD_CORES 0x22  // cores 1 and 5, 1 preferred (the render thread's, idle most of a frame)
+#define FF13_CORE_MASK_ALL 0x3Fu
+#else
+#define FF13_GUEST_THREAD_CORES "829E0338:4,82795650:6,82793F78:7"
+#define FF13_AUDIO_THREAD_CORES 6
+#define FF13_CORE_MASK_ALL 0x7u
+#endif
+REXCVAR_DEFINE_STRING(switch_guest_thread_cores, FF13_GUEST_THREAD_CORES, "Kernel",
                       "Switch: cores of guest threads by entry point, \"ENTRY:MASK,...\" in hex (see the log's [threads] "
                       "lines); empty: as before")
     .lifecycle(rex::cvar::Lifecycle::kInitOnly);
@@ -85,10 +97,10 @@ REXCVAR_DEFINE_STRING(switch_guest_thread_cores, "829E0338:4,82795650:6,82793F78
 // and had every core (mask 7): woken on the main thread's core 0, they preempted it for as long as they decoded. The XMA
 // Decoder took 30-32% of a core in effect-heavy fights (2026-10-28 profile), where the main thread's jobs each took
 // ~40% longer than outside fights for the same work. Now cores 1 and 2 (1 preferred: the render thread's, idle ~80%).
-REXCVAR_DEFINE_INT32(switch_audio_thread_cores, 6, "Kernel",
+REXCVAR_DEFINE_INT32(switch_audio_thread_cores, FF13_AUDIO_THREAD_CORES, "Kernel",
                      "Switch: core mask of the XMA Decoder and Audio Worker threads (bit n = core n; 7 = all three, "
                      "as before; 0 = leave as created)")
-    .range(0, 7)
+    .range(0, int32_t(FF13_CORE_MASK_ALL))
     .lifecycle(rex::cvar::Lifecycle::kInitOnly);
 
 // Switch 2 (2026-12-15): see XThread::Delay. 0: a guest Sleep(1) sleeps 1 ms, as before.
@@ -433,7 +445,7 @@ const std::vector<GuestThreadPlacement>& GuestThreadPlacements() {
                                                                                      : colon2 - colon - 1)
                                       .c_str(),
                                   nullptr, 16)) &
-            0x7;
+            FF13_CORE_MASK_ALL;
         uint32_t p = colon2 == std::string::npos ? 0 : uint32_t(std::strtoul(item.substr(colon2 + 1).c_str(), nullptr, 16));
         if (p) {
           static const uint64_t allowed = [] {
@@ -629,7 +641,7 @@ X_STATUS XThread::Create() {
     RexSwitchSetCurrentThreadPriority(SwitchPriorityFor(guest_thread_, thread_name_));
     // fnxf_xiii (2026-10-28): switch_audio_thread_cores.
     if (!guest_thread_ && (thread_name_.starts_with("XMA Decoder") || thread_name_.starts_with("Audio Worker"))) {
-      if (const uint32_t mask = uint32_t(REXCVAR_GET(switch_audio_thread_cores)) & 7u) {
+      if (const uint32_t mask = uint32_t(REXCVAR_GET(switch_audio_thread_cores)) & FF13_CORE_MASK_ALL) {
         const bool ok = RexSwitchSetCurrentThreadMask(__builtin_ctz(mask), mask);
         REXSYS_INFO("[threads] {}: cores mask {:X}, core {} preferred (switch_audio_thread_cores){}", thread_name_, mask,
                     __builtin_ctz(mask), ok ? "" : " NOT SET");

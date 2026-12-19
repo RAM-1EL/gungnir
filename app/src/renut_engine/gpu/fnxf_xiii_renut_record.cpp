@@ -32,10 +32,17 @@ REXCVAR_DEFINE_BOOL(fnxf_xiii_renut_record_worker, true, "Game/Enhancements",
                     "same order, so plume's and NVK's recording work (a quarter of the render thread on the console) "
                     "leaves the render thread. The list is ended and submitted once the worker has played all of it. "
                     "Same commands, same order. CPU group; in-run A/B target 14");
-REXCVAR_DEFINE_INT32(fnxf_xiii_renut_record_worker_core, 0, "Game",
+#if defined(__SWITCH2__)
+#define FF13_RECORD_WORKER_CORE 5  // ff13 Switch 2 port: off the main thread's core 0, as Murasama
+#define FF13_RECORD_WORKER_CORE_MAX 5
+#else
+#define FF13_RECORD_WORKER_CORE 0
+#define FF13_RECORD_WORKER_CORE_MAX 2
+#endif
+REXCVAR_DEFINE_INT32(fnxf_xiii_renut_record_worker_core, FF13_RECORD_WORKER_CORE, "Game",
                      "Renut's renderer, the Switch: the core of fnxf_xiii_renut_record_worker's thread (-1: not pinned; "
                      "the render thread has fnxf_xiii_ring_core, the pipeline workers fnxf_xiii_background_compile_core)")
-    .range(-1, 2);
+    .range(-1, FF13_RECORD_WORKER_CORE_MAX);
 REXCVAR_DECLARE(bool, fnxf_xiii_cpu_verify);
 
 namespace fnxf_xiii::renut_gpu::record {

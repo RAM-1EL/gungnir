@@ -62,7 +62,12 @@ REXCVAR_DEFINE_BOOL(fnxf_xiii_diag_prepass_recompile, false, "Game/Diagnostics",
 REXCVAR_DEFINE_BOOL(fnxf_xiii_diag_uam_paths_check, false, "Game/Diagnostics",
                     "Test (2026-11-15): a pre-pass compile with a recorded uam flag set (fnxf_xiii_uam_paths.txt) is made a "
                     "second time with the whole search, and the two DKSH compared (logged: [uampaths]). Twice the time");
-REXCVAR_DEFINE_INT32(fnxf_xiii_prepass_threads, 3, "fnxf_xiii",
+#if defined(__SWITCH2__)
+#define FF13_PREPASS_THREADS 6  // ff13 Switch 2 port: one a core over the six (nothing else runs during the pre-pass)
+#else
+#define FF13_PREPASS_THREADS 3
+#endif
+REXCVAR_DEFINE_INT32(fnxf_xiii_prepass_threads, FF13_PREPASS_THREADS, "fnxf_xiii",
                      "Switch: threads of the shader pre-pass, spread over cores 0-2 (3: one a core)")
     .lifecycle(rex::cvar::Lifecycle::kInitOnly);
 
@@ -436,7 +441,11 @@ void RunSwitchShaderPrepass(const std::string &game_root) {
   config.game_root = game_root;
   config.store_path = fnxf_xiii::renut_gpu::ShaderDataPath("fnxf_xiii_shaders.bin").string();
   config.threads = std::clamp(REXCVAR_GET(fnxf_xiii_prepass_threads), 1, 12);
+#if defined(__SWITCH2__)
+  config.cores = {0, 1, 2, 3, 4, 5};
+#else
   config.cores = {0, 1, 2};
+#endif
   // Each compile thread: uam's tables for this thread first (a small vertex and pixel shader, on newlib's heap: they
   // live as long as the process), then its own allocator for the compiles (thread_alloc.h: newlib's malloc has one
   // lock, and uam calls it ~670,000 times a shader).
@@ -709,8 +718,8 @@ void RunSwitchShaderPrepass(const std::string &game_root) {
     svcGetInfo(&core_mask, InfoType_CoreMask, CUR_PROCESS_HANDLE, 0);
     s32 priority = 0;
     svcGetThreadPriority(&priority, CUR_THREAD_HANDLE);
-    config.log(fmt::format("{} threads on cores 0-2; the process may use cores 0x{:X}; the main thread is on core {} at "
-                           "priority 0x{:X}", config.threads, core_mask, svcGetCurrentProcessorNumber(), priority));
+    config.log(fmt::format("{} threads on cores {}; the process may use cores 0x{:X}; the main thread is on core {} at "
+                           "priority 0x{:X}", config.threads, fmt::format("0-{}", config.cores.size() - 1), core_mask, svcGetCurrentProcessorNumber(), priority));
   }
 
   // The screen.

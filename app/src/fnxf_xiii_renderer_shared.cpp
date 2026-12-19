@@ -4,7 +4,12 @@
 
 #include "profiler/profiler.h"
 
-REXCVAR_DEFINE_INT32(fnxf_xiii_background_compile_core, 2, "Game",
+#if defined(__SWITCH2__)
+#define FF13_BACKGROUND_COMPILE_CORE 5  // ff13 Switch 2 port: the last of the guest threads' cores 2-5, as Murasama
+#else
+#define FF13_BACKGROUND_COMPILE_CORE 2
+#endif
+REXCVAR_DEFINE_INT32(fnxf_xiii_background_compile_core, FF13_BACKGROUND_COMPILE_CORE, "Game",
                      "Switch: the core the background pipeline/shader compile threads run on")
     .lifecycle(rex::cvar::Lifecycle::kInitOnly);
 REXCVAR_DEFINE_BOOL(fnxf_xiii_gpu_blend_skip, true, "Game",
