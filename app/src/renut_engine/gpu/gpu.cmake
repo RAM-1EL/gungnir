@@ -133,6 +133,7 @@ function(renut_gpu_setup TARGET)
         # The host device, the frame and the render thread.
         ${RENUT_GPU_DIR}/backend/backend.cpp
         ${RENUT_GPU_DIR}/backend/compile_notice.cpp  # fnxf_xiii (2026-10-22)
+        ${RENUT_GPU_DIR}/backend/perf_hud.cpp  # ff13 Switch 2 port (2026-12-20): L3 + R3
         ${RENUT_GPU_DIR}/backend/achievement_popup.cpp  # fnxf_xiii (2026-10-23)
         ${RENUT_GPU_DIR}/backend/popup_compose.cpp  # fnxf_xiii (2026-10-23)
         ${RENUT_GPU_DIR}/backend/gpu_profile.cpp

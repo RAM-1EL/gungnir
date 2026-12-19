@@ -30,6 +30,7 @@
 #include "renut_engine/perf/frame_stats.h"
 #include "renut_engine/gpu/backend/backend.h"
 #include "renut_engine/gpu/backend/compile_notice.h"  // fnxf_xiii (2026-10-22)
+#include "renut_engine/gpu/backend/perf_hud.h"  // ff13 Switch 2 port (2026-12-20)
 #include "renut_engine/gpu/backend/achievement_popup.h"  // fnxf_xiii (2026-10-23)
 #include "renut_engine/gpu/backend/gpu_profile.h"
 #include "renut_engine/gpu/log.h"
@@ -1027,6 +1028,7 @@ bool Video::CreateHostDevice() {
   s.texture_mip_ps =
       CreateHostShader(s.device.get(), RENUT_HOST_SHADER(texture_mip_ps), "texture_mip_ps");
   compile_notice::InitLocked(s);  // fnxf_xiii (2026-10-22): before the pre-build worker compiles anything
+  perf_hud::InitLocked(s);        // ff13 Switch 2 port (2026-12-20)
   achievement_popup::InitLocked(s);  // fnxf_xiii (2026-10-23)
   StartPipelinePrebuild();
 
@@ -1049,6 +1051,7 @@ void Video::BeginShutdown() {
   if (s.queue)
     detail::WaitAllSubmitted(s);
   compile_notice::ShutdownLocked(s);  // fnxf_xiii (2026-10-22)
+  perf_hud::ShutdownLocked(s);        // ff13 Switch 2 port (2026-12-20)
   achievement_popup::ShutdownLocked(s);  // fnxf_xiii (2026-10-23)
   fnxf_xiii::renut_gpu::BeforeDeviceDestroyed();  // fnxf_xiii: the pipeline cache's last save
 }

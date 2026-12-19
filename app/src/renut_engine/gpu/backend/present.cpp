@@ -19,6 +19,7 @@
 
 #include "renut_engine/gpu/backend/backend.h"
 #include "renut_engine/gpu/backend/compile_notice.h"  // fnxf_xiii (2026-10-22)
+#include "renut_engine/gpu/backend/perf_hud.h"  // ff13 Switch 2 port (2026-12-20)
 #include "renut_engine/gpu/backend/achievement_popup.h"
 #include <cmath>  // fnxf_xiii (2026-10-23)
 #include "renut_engine/gpu/backend/gpu_profile.h"
@@ -559,6 +560,7 @@ void PresentLocked(VideoState &s, const PresentImage *image) {
   const bool notice = compile_notice::DrawLocked(s, cmd, out_w, out_h);
   // fnxf_xiii (2026-10-23): "Achievement unlocked", at the picture's top left (below the notice when it is up).
   achievement_popup::DrawLocked(s, cmd, out_w, out_h, picture_x, picture_y, compile_notice::BottomLocked());
+  perf_hud::DrawLocked(s, cmd, out_w, out_h);  // ff13 Switch 2 port (2026-12-20): L3 + R3, top right
 
   cmd->setFramebuffer(nullptr);
   cmd->barriers(plume::RenderBarrierStage::GRAPHICS,
