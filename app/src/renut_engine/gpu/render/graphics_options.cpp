@@ -206,8 +206,17 @@ static bool Output1080pNow() {
   // Reverse-NX's mode when its overlay rules ("Controlled by system" No), else the console's: "docked" in hand gives
   // 1080p (the panel shows it scaled down), "handheld" in the dock 720p (the TV scales it up).
   const bool docked = rex::ui::switch_saltynx::BaseMode(appletGetOperationMode() == AppletOperationMode_Console);
+#if defined(__SWITCH2__)
+  // ff13 Switch 2 port (2026-12-20): the handheld panel is 1920x1080 and the window always is (WindowSwitch): the
+  // output is 1080p in both modes, as docked at a 1080p TV on the Switch. With 1280x720 the picture went down to 720p
+  // after the scene and back up to the window's 1080p at the present (a 1080p scene lost its sharpness), and the
+  // upscaler (FSR) had nothing to scale.
+  (void)docked;
+  return true;
+#else
   const bool display_1080p = DisplayIs1080p(docked);  // the console's display resolution
   return docked && display_1080p;
+#endif
 #else
   return false;
 #endif

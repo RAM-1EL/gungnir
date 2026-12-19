@@ -218,6 +218,7 @@ REXCVAR_DEFINE_BOOL(fnxf_xiii_diag_early_fsr_stats, false, "Game/Renut",
     .lifecycle(rex::cvar::Lifecycle::kInitOnly);
 REXCVAR_DECLARE(bool, fnxf_xiii_diag_log);
 REXCVAR_DECLARE(bool, log_diagnostics);  // fnxf_xiii (2026-10-24): sdk/src/system/xobject.cpp
+REXCVAR_DECLARE(double, renut_gpu_profile);  // ff13 Switch 2 port: the [colourho] report with the GPU profile
 REXCVAR_DEFINE_INT32(fnxf_xiii_diag_ms_sample_mode, 0, "Game/Diagnostics",
                      "fnxf_xiii diagnostic (2026-10-22): one-sample resolves of a multisampled target: 0 as asked, 1 "
                      "always sample 0, 2 samples 0 and 1 swapped");
@@ -12358,7 +12359,8 @@ bool ColourHandOverResolveLocked(HostSurface *s, HostTexture *d, const plume::Re
 // Draws the resolve left out into the destination's own texture, from where its content is.
 bool ColourMaterialiseLocked(HostTexture &d) {
   ++g_texture_epoch;
-  if (REXCVAR_GET(log_diagnostics))
+  static const bool tally = REXCVAR_GET(log_diagnostics) || REXCVAR_GET(renut_gpu_profile) > 0.0;
+  if (tally)
     ++g_colour_mat_tally[uint64_t(g_colour_mat_why & 0xFF) << 56 | uint64_t(u32(d.host_format) & 0xFFFF) << 40 |
                          uint64_t(d.alloc_width & 0xFFFFF) << 20 | (d.alloc_height & 0xFFFFF)];
   g_colour_mat_why = 0;
@@ -12722,13 +12724,15 @@ void ColourHandOverReportLocked() {
   uint64_t any = 0;
   for (const uint64_t v : g_colour_ho_stats)
     any |= v;
-  if (any && REXCVAR_GET(log_diagnostics))
+  // ff13 Switch 2 port (2026-12-20): with the GPU profile too, to see what the resolves it times become.
+  static const bool with_profile = REXCVAR_GET(renut_gpu_profile) > 0.0;
+  if (any && (REXCVAR_GET(log_diagnostics) || with_profile))
     RGPU_INFO("[colourho] 300 frames: {} colour resolves left in their target's image; the image taken by the "
               "destination at a whole clear {}, at an overwriting draw {}, as its target went {}; drawn after all {}, lost {}; {} new images; "
               "{} draws no overwrite by their vertices alone; {} targets tracked now",
               g_colour_ho_stats[0], g_colour_ho_stats[1], g_colour_ho_stats[3], g_colour_ho_stats[2], g_colour_ho_stats[4],
               g_colour_ho_stats[5], g_colour_ho_stats[6], g_colour_ho_stats[7], g_colour_tracked.size());
-  if (!g_colour_mat_tally.empty() && REXCVAR_GET(log_diagnostics)) {
+  if (!g_colour_mat_tally.empty() && (REXCVAR_GET(log_diagnostics) || with_profile)) {
     std::vector<std::pair<uint64_t, uint32_t>> rows(g_colour_mat_tally.begin(), g_colour_mat_tally.end());
     auto pixels = [](const std::pair<uint64_t, uint32_t> &r) {
       return uint64_t(r.second) * ((r.first >> 20) & 0xFFFFF) * (r.first & 0xFFFFF);
