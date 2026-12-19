@@ -21,6 +21,9 @@
 #include <malloc.h>
 #include <unistd.h>
 #include <switch.h>
+#if defined(__SWITCH2__)
+#include <switch2/memory/heap.h>
+#endif
 extern "C" size_t __nx_heap_size;  // libnx; the SDK's runtime_switch.cpp sets it
 extern "C" char *fake_heap_end;    // libnx: the heap's end (sbrk grows towards it)
 // fnxf_xiii (2026-11-05): newlib's malloc (devkitA64 libc.a, mallocr.c): its bins, whose third word is the top chunk
@@ -186,7 +189,12 @@ std::string SymbolName(uintptr_t address) {
 #endif
 
 unsigned long long HeapRoomBytes() {
-#if defined(__SWITCH__)
+#if defined(__SWITCH2__)
+  // ff13 Switch 2 port (2026-12-20): libounce's malloc is mimalloc, on a heap newlib's variables do not describe (they
+  // read 0: the texture budget was always full and cold textures went every 32 frames, whatever the memory). Its own
+  // count of free 64 KB units (a lower bound: free space inside partly used pages is not counted).
+  return heapGetFreeSize();
+#elif defined(__SWITCH__)
   // fnxf_xiii (2026-11-05): the top chunk's size read directly, in place of mallinfo().keepcost. mallinfo takes the
   // malloc lock and walks every free chunk of all 128 bins (newlib's __malloc_update_mallinfo); with the game's heap
   // that took 13-20 ms (fnxf_xiii_diag_vsync_timing run 7ae93717: the cold-texture check every 32 frames, the idle one
@@ -214,6 +222,25 @@ void MaybeReportMemory() {
   // and every new peak, besides a report every renut_memory_report seconds. At most one every 2 s.
   static Clock::time_point last = now - std::chrono::hours(1);
   static uint64_t lowest = ~uint64_t(0);
+#if defined(__SWITCH2__)
+  // ff13 Switch 2 port (2026-12-20): the heap's free memory in the log whatever log_diagnostics says, every 30 s and
+  // whenever it is below 256 MB (at most once a second then), so a run that ends with no message shows whether memory
+  // ran short.
+  {
+    static Clock::time_point heap_last = now - std::chrono::hours(1), heap_measured = heap_last;
+    const bool measure = now - heap_measured >= std::chrono::seconds(1);  // once a second at most
+    if (measure)
+      heap_measured = now;
+    const uint64_t free_bytes = measure ? heapGetFreeSize() : ~uint64_t(0);
+    if (measure && (now - heap_last >= std::chrono::seconds(30) || free_bytes < (256ull << 20))) {
+      heap_last = now;
+      const plume::Deko3DStats &st = plume::GetDeko3DStats();
+      RGPU_INFO("[heap] {:.0f} MB free of {:.0f} MB; GPU {:.0f} MB in use (images {:.0f}, buffers {:.0f}); guest {:.0f} MB",
+                Mb(free_bytes), Mb(heapGetTotalSize()), Mb(st.imageBytes + st.bufferBytes + st.codeBytes + st.commandBytes),
+                Mb(st.imageBytes), Mb(st.bufferBytes), Mb(RexGmCommittedBytes()));
+    }
+  }
+#endif
   if (interval <= 0.0 || !REXCVAR_GET(log_diagnostics))
     return;
   uint64_t top = 0;
