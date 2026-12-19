@@ -23,7 +23,12 @@ REXCVAR_DEFINE_BOOL(fnxf_xiii_handheld_gpu_460, true, "Game/Performance",
 namespace fnxf_xiii {
 
 void HandheldGpuInit() {
-#ifdef __SWITCH__
+#if defined(__SWITCH__) && defined(__SWITCH2__)
+  // Switch 2 port: 0x92220008 is a Switch 1 (Tegra X1) performance configuration. The Switch 2's table is not the
+  // same, so no configuration is asked for: the console keeps its own clocks.
+  REXLOG_INFO("[apm] Switch 2: no performance configuration requested (fnxf_xiii's is the Switch 1's)");
+  return;
+#elif defined(__SWITCH__)
   if (!REXCVAR_GET(fnxf_xiii_handheld_gpu_460))
     return;
   constexpr uint32_t kGpu460 = 0x92220008u;  // GPU 460.8 MHz, memory 1331.2 MHz

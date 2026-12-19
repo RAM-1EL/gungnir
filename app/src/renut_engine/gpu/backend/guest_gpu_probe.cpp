@@ -438,6 +438,11 @@ void Cleanup() {
 #endif
 
 void GuestGpuProbeFrameLocked() {
+#if defined(__SWITCH2__)
+  // Switch 2 port: this probe maps and re-protects process memory (svcMapProcessCodeMemory, svcMapProcessMemory,
+  // svcSetProcessMemoryPermission), which kaiHEN does not allow: never run, whatever the cvar says.
+  return;
+#endif
 #if defined(__SWITCH__) && defined(PLUME_DEKO3D)
   static const int mode = REXCVAR_GET(fnxf_xiii_diag_gpu_guest_probe);
   if (mode <= 0)

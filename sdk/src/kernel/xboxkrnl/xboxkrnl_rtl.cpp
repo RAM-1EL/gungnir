@@ -331,6 +331,8 @@ u32 RtlImageXexHeaderField_entry(ppc_ptr_t<xex2_header> xex_header, u32 field_dw
 // Unfortunately some games have the critical sections pre-initialized in
 // their embedded data and InitializeCriticalSection will never be called.
 #pragma pack(push, 1)
+// lock_count is at 0x10, 4-byte aligned in every section: the atomics below take it as a plain int32_t* (through the
+// packed struct clang calls the generic __atomic_exchange, which the host codegen tool does not link).
 struct X_RTL_CRITICAL_SECTION {
   X_DISPATCH_HEADER header;
   int32_t lock_count;                // 0x10 -1 -> 0 on first lock
@@ -489,7 +491,7 @@ static void xeEnterCriticalSection(X_RTL_CRITICAL_SECTION* cs, uint32_t cur_thre
   if (CritSecBarging()) {
     // Marks the section "someone may sleep" while asking for it; -1 back: it was free and is ours (still marked, so
     // its release wakes a sleeper, if any). The wake event stays set until a thread consumes it: none is lost.
-    while (__atomic_exchange_n(&cs->lock_count, 1, __ATOMIC_SEQ_CST) != -1) {
+    while (__atomic_exchange_n(static_cast<int32_t*>(__builtin_assume_aligned(&cs->lock_count, 4)), 1, __ATOMIC_SEQ_CST) != -1) {
       REX_SYS_COUNT(rex::syscount::kCritSecWait, 1);
 #if REX_PLATFORM_SWITCH2
       RexSwitchNoteCritSec(t_cs_guest, uint32_t(cs->owning_thread), cs->lock_count, int32_t(cs->recursion_count),
@@ -579,7 +581,7 @@ void RtlLeaveCriticalSection_entry(ppc_ptr_t<X_RTL_CRITICAL_SECTION> cs) {
   // Not owned - unlock!
   cs->owning_thread = 0;
   if (CritSecBarging()) {
-    if (__atomic_exchange_n(&cs->lock_count, -1, __ATOMIC_SEQ_CST) == 1)
+    if (__atomic_exchange_n(static_cast<int32_t*>(__builtin_assume_aligned(&cs->lock_count, 4)), -1, __ATOMIC_SEQ_CST) == 1)
       xeKeSetEvent(reinterpret_cast<X_KEVENT*>(cs.host_address()), 1, 0);
     return;
   }
