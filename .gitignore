@@ -4,3 +4,7 @@
 /pgo/
 /pgo-o2/
 __pycache__/
+# Switch 2 port: local outputs
+out-codegen.log
+*.orig
+*.rej
