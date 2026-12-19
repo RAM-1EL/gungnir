@@ -1,0 +1,9 @@
+# Mesures de perf de FF13 Switch 2 : enlève ce fichier pour les couper.
+# Les lignes vont dans log/sessions/fnxf_xiii_NNN.log, toutes les 10 secondes.
+
+# [vsync] : par image, le temps CPU du jeu (thread principal), l'attente du thread de rendu, son travail, l'envoi
+# au GPU et le temps GPU, en moyenne et au pire, plus une ligne pour chaque image en retard.
+fnxf_xiii_diag_vsync_timing = true
+
+# GPU frame : le temps GPU de l'image découpé par type de travail (rendus par cible, resolves, mips, affichage).
+renut_gpu_profile = 10.0

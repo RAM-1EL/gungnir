@@ -1299,10 +1299,18 @@ void RunBootMenu(const std::filesystem::path &user_data_root) {
   PadState pad;
   padInitializeDefault(&pad);
   bool held = false;
+#if defined(__SWITCH2__)
+  // ff13 Switch 2 port (2026-12-20): 3 s, and A, L or R: half a second was over before the controls answered (the
+  // console run's log: "A not held" with A held from the homebrew menu's launch).
+  const u64 start = armGetSystemTick(), window = armGetSystemTickFreq() * 3;
+  constexpr u64 kOpenButtons = HidNpadButton_A | HidNpadButton_L | HidNpadButton_R;
+#else
   const u64 start = armGetSystemTick(), window = armGetSystemTickFreq() / 2;
+  constexpr u64 kOpenButtons = HidNpadButton_A;
+#endif
   while (!held && armGetSystemTick() - start < window) {
     padUpdate(&pad);
-    held = padGetButtons(&pad) & HidNpadButton_A;
+    held = padGetButtons(&pad) & kOpenButtons;
     if (!held)
       svcSleepThread(10'000'000);
   }

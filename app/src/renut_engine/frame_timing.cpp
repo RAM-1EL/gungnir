@@ -26,6 +26,7 @@
 #include <deque>
 #include <mutex>
 #include <string>
+#include <thread>
 
 #include <fmt/format.h>
 
@@ -544,6 +545,24 @@ void NoteTarget(uint64_t swap, uint32_t target) {
   g_have_target = true;
 }
 
+#if defined(__SWITCH2__)
+void NoteRefresh(uint64_t index, uint64_t ns);
+// ff13 Switch 2 port: the refreshes of a 60 Hz timer (see Mark).
+void TimerRefreshes() {
+  using clock = std::chrono::steady_clock;
+  const auto period = std::chrono::nanoseconds(1'000'000'000ll / 60);
+  auto next = clock::now() + period;
+  for (uint64_t index = 1;; ++index) {
+    std::this_thread::sleep_until(next);
+    next += period;
+    const auto now = clock::now();
+    if (now > next + period * 4)
+      next = now + period;  // far behind (a stall): start the grid again
+    NoteRefresh(index, NowNs());
+  }
+}
+#endif
+
 void Mark(uint64_t swap, Stage stage) {
   if (!On() || !swap)
     return;
@@ -565,7 +584,16 @@ void Mark(uint64_t swap, Stage stage) {
     static std::once_flag once;
     std::call_once(once, [] {
       fnxf_xiii::renut_gpu::StartLongLivedThread(&GpuWaiter, 64 * 1024);
+#if defined(__SWITCH2__)
+      // ff13 Switch 2 port (2026-12-20): no vi vsync event here (display_sync.cpp), so the refreshes the analysis and
+      // the 10 s report follow come from a 60 Hz timer: each stage's times are exact, the margins and drops are
+      // against that timer, not the display.
+      fnxf_xiii::renut_gpu::StartLongLivedThread(&TimerRefreshes, 64 * 1024);
+      REXLOG_INFO("[vsync] frame timing against a 60 Hz timer (Switch 2: no display refresh event; "
+                  "fnxf_xiii_diag_vsync_timing)");
+#else
       REXLOG_INFO("[vsync] frame timing against the display's refresh (fnxf_xiii_diag_vsync_timing)");
+#endif
     });
   } else if (f.swap != swap) {
     return;
