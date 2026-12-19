@@ -193,6 +193,9 @@ namespace plume {
         };
         static constexpr uint16_t SamplerNone = 0xFFFF;
         std::vector<TexBinding> texBindings;
+        // drako3d host shaders (texp): the words are in the push constants (UBO binding 5), the handle is the texture
+        // word's low 20 bits and the sampler word shifted to bit 20 (the host shaders' ids).
+        bool texFromPush = false;
         // Vertex shaders: the original location of each attribute the shader reads, in its attribute order.
         std::vector<uint32_t> vertexInputs;
         // fnxf_xiii (2026-10-18): the user varying locations (below 32) the shader declares: a pixel shader's inputs, a
@@ -308,6 +311,7 @@ namespace plume {
         uint32_t stageMask = 0;
         uint32_t shaderCount = 0;
         bool valid = false;
+        bool texFromPush[3] = {};
         DkPrimitive primitive = DkPrimitive_Triangles;
         DkRasterizerState rasterizer{};
         DkMultisampleState multisample{};
@@ -346,6 +350,7 @@ namespace plume {
         const DkShader *shader = nullptr;
         bool valid = false;
         uint32_t uboMask = 0, ssboMask = 0;
+        std::vector<Deko3DShaderUsage::TexBinding> texBindings;  // drako3d: push-bound textures (texp)
     };
 
     struct Deko3DCommandFence : RenderCommandFence {
@@ -422,6 +427,7 @@ namespace plume {
         DkBufExtents computeUbo[16]{}, computeSsbo[16]{};
         uint32_t computeUboValid = 0, computeSsboValid = 0;
         bool computeUboDirty = true, computeSsboDirty = true;
+        uint8_t graphicsPushShadow[256]{};  // drako3d: the graphics push constants as set, for push-bound textures
         uint8_t computePush[256]{};
         uint32_t computePushSize = 0;
         DkIdxFormat indexFormat = DkIdxFormat_Uint16, boundIndexFormat = DkIdxFormat_Uint16;

@@ -16,6 +16,20 @@ endif()
 set(PLUME_PLATFORM_SWITCH ON CACHE BOOL "" FORCE)
 set(PLUME_SWITCH_DEVKITPRO "${DEVKITPRO}" CACHE PATH "" FORCE)
 set(PLUME_SWITCH_UAM_DIR "${CMAKE_SOURCE_DIR}/thirdparty/uam" CACHE PATH "" FORCE)
+if(REXGLUE_PLATFORM_SWITCH2)
+    # Switch 2 port: plume's deko3d back end on drako3d (libounce's deko3d API for the Switch 2 GPU), its shaders
+    # compiled on the console by uam2rt instead of the vendored Maxwell uam (switch2/drako, from Murasama).
+    #   FF13_DRAKO3D_ROOT       where drako3d and uam2rt are installed (libounce/lib, portlibs/switch2/lib)
+    #   FF13_DRAKO_GLSLANG      glslang + SPIRV-Tools built for the console (lib/, include/)
+    set(FF13_DRAKO3D_ROOT "$ENV{HOME}/kaihen-ports/drako-prefix/dk/opt/devkitpro" CACHE PATH
+        "drako3d and uam2rt install root (libounce/, portlibs/switch2/)")
+    set(FF13_DRAKO_GLSLANG "$ENV{HOME}/kaihen-ports/drako-work/pr/out/shaderkit-switch2/prefix" CACHE PATH
+        "glslang for the console (Murasama's switch2/shaderkit/build.sh switch2)")
+    set(PLUME_DEKO3D_DRAKO ON CACHE BOOL "" FORCE)
+    set(PLUME_DRAKO_DIR "${CMAKE_SOURCE_DIR}/../switch2/drako" CACHE PATH "" FORCE)
+    set(PLUME_DRAKO_GLSLANG_PREFIX "${FF13_DRAKO_GLSLANG}" CACHE PATH "" FORCE)
+    set(PLUME_DRAKO3D_ROOT "${FF13_DRAKO3D_ROOT}" CACHE PATH "" FORCE)
+endif()
 # The host shaders: their GLSL (src/renut_engine/gpu/shaders/deko3d), compiled on the console (gpu.cmake
 # renut_host_shader).
 # fnxf_xiii (2026-10-21): no game shader in the NRO. The console translates them itself (XenosRecomp's GLSL mode

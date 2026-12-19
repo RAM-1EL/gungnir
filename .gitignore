@@ -8,3 +8,6 @@ __pycache__/
 out-codegen.log
 *.orig
 *.rej
+out-nx2-*.log
+app/fnxf_xiii_manifest.batched.toml
+app/generated/

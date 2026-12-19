@@ -62,7 +62,13 @@ REXCVAR_DEFINE_BOOL(fnxf_xiii_deko3d_fast_runtime_compiles, true, "fnxf_xiii",
                     "next start's shader pre-pass compiles it again in full (fnxf_xiii_variants.txt)")
     .lifecycle(rex::cvar::Lifecycle::kInitOnly);
 
-REXCVAR_DEFINE_BOOL(fnxf_xiii_deko3d_late_spec, true, "fnxf_xiii",
+// Switch 2 port: uam2rt has no late specialisation (switch2/drako/uam2rt_api.cpp), so it is off there.
+#if defined(__SWITCH2__)
+#define FF13_LATE_SPEC_DEFAULT false
+#else
+#define FF13_LATE_SPEC_DEFAULT true
+#endif
+REXCVAR_DEFINE_BOOL(fnxf_xiii_deko3d_late_spec, FF13_LATE_SPEC_DEFAULT, "fnxf_xiii",
                     "Switch (2026-10-23): the pre-pass keeps each shader's front end, and a shader variant the game "
                     "waits for is compiled from it with its constants filled in (about a quarter of a compile from "
                     "GLSL); off: from its GLSL, as before")

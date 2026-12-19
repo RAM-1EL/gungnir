@@ -365,8 +365,14 @@ std::atomic<void (*)(const std::string &path, uint64_t offset, uint32_t guest_bu
 
 namespace {
 
+// Switch 2 (2026-12-14): running totals that no report resets, for the renderer's hitch log (RexIoCumulative).
+std::atomic<uint64_t> g_io_total_reads{0}, g_io_total_bytes{0}, g_io_total_us{0};
+
 inline void NoteRead(uint64_t us, uint32_t bytes, const std::string_view path,
                           uint64_t displacement) {
+  g_io_total_reads.fetch_add(1, std::memory_order_relaxed);
+  g_io_total_bytes.fetch_add(bytes, std::memory_order_relaxed);
+  g_io_total_us.fetch_add(us, std::memory_order_relaxed);
   g_io.reads.fetch_add(1, std::memory_order_relaxed);
   g_io.bytes_read.fetch_add(bytes, std::memory_order_relaxed);
   g_io.us_reads.fetch_add(us, std::memory_order_relaxed);
@@ -1231,6 +1237,14 @@ REX_EXPORT_STUB(__imp__IoStartNextPacketByKey);
 REX_EXPORT_STUB(__imp__IoStartPacket);
 REX_EXPORT_STUB(__imp__IoSynchronousFsdRequest);
 REX_EXPORT_STUB(__imp__NtDeleteFile);
+
+// Switch 2 (2026-12-14): the game's file reads since start (count, bytes, microseconds), for the hitch log.
+extern "C" void RexIoCumulative(uint64_t *reads, uint64_t *bytes, uint64_t *us) {
+  using namespace rex::kernel::xboxkrnl;
+  *reads = g_io_total_reads.load(std::memory_order_relaxed);
+  *bytes = g_io_total_bytes.load(std::memory_order_relaxed);
+  *us = g_io_total_us.load(std::memory_order_relaxed);
+}
 REX_EXPORT_STUB(__imp__NtSetSystemTime);
 REX_EXPORT_STUB(__imp__NtWriteFileGather);
 REX_EXPORT_STUB(__imp__IoAcquireCancelSpinLock);

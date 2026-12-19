@@ -9,6 +9,8 @@
  * @modified    Tom Clay, 2026 - Adapted for ReXGlue runtime
  */
 
+#include <rex/ui/switch_boot_mark.h>
+#include <cstdio>
 #include <algorithm>
 #include <atomic>
 #include <cstdlib>  // fnxf_xiii (2026-10-24): switch_guest_thread_cores
@@ -89,7 +91,24 @@ REXCVAR_DEFINE_INT32(switch_audio_thread_cores, 6, "Kernel",
     .range(0, 7)
     .lifecycle(rex::cvar::Lifecycle::kInitOnly);
 
+// Switch 2 (2026-12-15): see XThread::Delay. 0: a guest Sleep(1) sleeps 1 ms, as before.
+REXCVAR_DEFINE_INT32(guest_short_sleep_us, 0, "Kernel",
+                     "Switch 2: a guest 1 ms sleep (KeDelayExecutionThread) sleeps this many microseconds instead "
+                     "(0 = 1 ms, as before)")
+    .range(0, 1000)
+    .lifecycle(rex::cvar::Lifecycle::kInitOnly);
+REXCVAR_DEFINE_BOOL(guest_core_balance, false, "Kernel",
+                    "Switch 2: every second, give the busiest guest threads of cores 2-5 different preferred cores "
+                    "(their CPU time measured by the performance counter), so two heavy ones do not share a core")
+    .lifecycle(rex::cvar::Lifecycle::kInitOnly);
+extern "C" void RexGuestWaitSpinThread(int on);
+extern "C" int RexGuestCoreBalanceEnabled() { return REXCVAR_GET(guest_core_balance) ? 1 : 0; }
+
 #if REX_PLATFORM_SWITCH
+#if REX_PLATFORM_SWITCH2
+extern "C" void RexSwitchNoteSleep(uint32_t ms);
+#endif
+
 namespace {
 // fnxf_xiii (2026-10-20, from sa2-nx, RexSetGuestThreadCoreLayout): the guest threads' cores besides the main thread's (0: the
 // process's, as before), and the preferred one among them, for the threads created from then on.
@@ -714,6 +733,15 @@ X_STATUS XThread::Exit(int exit_code) {
   // Mark as terminated before running down APCs.
   auto kthread = guest_object<X_KTHREAD>();
   kthread->terminated = 1;
+#if REX_PLATFORM_SWITCH2
+  {
+    // The stall report: a guest thread that ends while holding a critical section leaves the next taker waiting.
+    char line[128];
+    std::snprintf(line, sizeof(line), "guest thread ends: \"%s\" (id %u, kthread %08X), exit code %d",
+                  thread_name_.c_str(), thread_id_, guest_object(), exit_code);
+    RexBootMark(line);
+  }
+#endif
 
   // TODO(benvanik): dispatch events? waiters? etc?
   RundownAPCs();
@@ -1240,6 +1268,24 @@ X_STATUS XThread::Delay(uint32_t processor_mode, uint32_t alertable, uint64_t in
     timeout_ms = 0;
   }
   timeout_ms = chrono::Clock::ScaleGuestDurationMillis(timeout_ms);
+#if REX_PLATFORM_SWITCH2
+  RexSwitchNoteSleep(timeout_ms);  // the stall report (xobject.cpp)
+  // Switch 2 (2026-12-15, guest_short_sleep_us): a guest Sleep(1) (polling for another thread's work) sleeps this many
+  // microseconds instead of a whole millisecond. In Blade Mode's heaviest scenes ~340 such sleeps a second appeared
+  // while the main thread waited ~50 ms a frame on the worker threads.
+  static const int32_t short_sleep_us = REXCVAR_GET(guest_short_sleep_us);
+  if (timeout_ms == 1 && short_sleep_us > 0) {
+    CheckTitleTermination();
+    if (alertable) {
+      const auto result = rex::thread::AlertableSleep(std::chrono::microseconds(short_sleep_us));
+      CheckTitleTermination();
+      return result == rex::thread::SleepResult::kAlerted ? X_STATUS_USER_APC : X_STATUS_SUCCESS;
+    }
+    rex::thread::Sleep(std::chrono::microseconds(short_sleep_us));
+    CheckTitleTermination();
+    return X_STATUS_SUCCESS;
+  }
+#endif
   CheckTitleTermination();
   if (alertable) {
     auto result = rex::thread::AlertableSleep(std::chrono::milliseconds(timeout_ms));
@@ -1726,4 +1772,9 @@ extern "C" uint32_t RexSetGuestThreadCoreLayout(int main_core, uint32_t others_m
   (void)others_preferred;
   return 0;
 #endif
+}
+
+extern "C" void RexGuestMainWaitCumulative(uint64_t *waits, uint64_t *ns) {
+  *waits = rex::system::g_main_wait_n.load(std::memory_order_relaxed);
+  *ns = rex::system::g_main_wait_ns.load(std::memory_order_relaxed);
 }

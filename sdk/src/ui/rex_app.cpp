@@ -9,6 +9,7 @@
  *              See LICENSE file in the project root for full license text.
  */
 
+#include <rex/ui/switch_boot_mark.h>
 #include <rex/rex_app.h>
 
 #include <atomic>
@@ -54,6 +55,13 @@ void RexSwitchNeonProbe(void);
 }
 #endif
 
+#if REX_PLATFORM_SWITCH2
+#include <rex/ui/switch_perf_hud.h>
+// Switch 2 port: Murasama's performance counter (L3 + R3) draws through the SDK's ImGui overlays, which
+// fnxf_xiii does not build. The button stays wired and does nothing until the counter is brought over.
+void rex::ui::TogglePerfHud() {}
+#endif
+
 #include <fmt/format.h>
 
 #include <algorithm>
@@ -87,8 +95,12 @@ system::AchievementManager& ReXApp::achievements() const {
 bool ReXApp::OnInitialize() {
   if (!SetupEnvironment())
     return false;
-  if (!SetupPresentation())
+  REX_BOOT_MARK("environment ready; presentation (window, Vulkan, swapchain)");
+  if (!SetupPresentation()) {
+    REX_BOOT_MARK("presentation FAILED");
     return false;
+  }
+  REX_BOOT_MARK("presentation ready");
 
   auto paths = OnFinalizePaths(resolved_defaults_, MakeResumeCallback());
   if (!paths) {
@@ -97,8 +109,12 @@ bool ReXApp::OnInitialize() {
     return true;
   }
 
-  if (!ConstructRuntime(*paths))
+  REX_BOOT_MARK("runtime (memory, kernel, game files)");
+  if (!ConstructRuntime(*paths)) {
+    REX_BOOT_MARK("runtime FAILED");
     return false;
+  }
+  REX_BOOT_MARK("runtime ready; launching the game");
   LaunchModule();
   return true;
 }
@@ -199,6 +215,7 @@ bool ReXApp::SetupEnvironment() {
   }
 
   rex::InitLogging(log_config);
+  REX_BOOT_MARK("log file open");
   rex::RegisterLogLevelCallback();
 
   log_sink_ = std::make_shared<rex::LogCaptureSink>();
@@ -315,7 +332,7 @@ bool ReXApp::ConstructRuntime(const PathConfig& paths) {
 
   OnPostSetup();
 
-#if REX_PLATFORM_SWITCH
+#if REX_PLATFORM_SWITCH && !REX_PLATFORM_SWITCH2  // exception_handler_switch.cpp, Switch 1 only
   // Diagnostic only; does nothing unless neon_probe.flag is in the log folder.
   RexSwitchNeonProbe();
 #endif

@@ -124,6 +124,14 @@ function(rexglue_switch_add_nro target_name)
         set(_romfs_arg "--romfsdir=${ARG_ROMFS}")
     endif()
     set(_dir "$<TARGET_FILE_DIR:${target_name}>")
+    if(REXGLUE_PLATFORM_SWITCH2)
+        # Switch 2 port: nand-guard and the cntvct_el0 check on the ELF before anything is packaged
+        # (switch2/check-elf.sh). A failure stops here: no NRO is written.
+        add_custom_command(TARGET ${target_name} POST_BUILD
+            COMMAND "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/../../switch2/check-elf.sh" "$<TARGET_FILE:${target_name}>"
+            COMMENT "Checking ${target_name} (nand-guard, cntvct_el0)"
+            VERBATIM)
+    endif()
     add_custom_command(TARGET ${target_name} POST_BUILD
         COMMAND "${REXGLUE_NACPTOOL}" --create "${ARG_NAME}" "${ARG_AUTHOR}" "${ARG_VERSION}"
             "${_dir}/${target_name}.nacp"
