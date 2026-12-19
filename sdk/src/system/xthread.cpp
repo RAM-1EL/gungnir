@@ -118,6 +118,9 @@ std::atomic<int32_t> g_guest_core_preferred{-1};
 #endif
 
 namespace rex::system {
+// Switch 2 port (Murasama): the guest main thread's time in guest waits, for RexGuestMainWaitCumulative (the
+// renderer's hitch log). fnxf_xiii's thread layout does not count them yet: they stay 0.
+std::atomic<uint64_t> g_main_wait_n{0}, g_main_wait_ns{0};
 
 const uint32_t XAPC::kSize;
 const uint32_t XAPC::kDummyKernelRoutine;

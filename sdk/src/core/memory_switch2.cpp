@@ -99,6 +99,32 @@ int RexGmProtectionMode(void) { return 0; }  // no page protection: write watche
 uint32_t RexGmLastResult(void) { return 0; }
 // xmemory.cpp's guest crash report reads guest memory through this: the arena is always mapped.
 void* RexGmShadowFor(uint64_t window_address) { return reinterpret_cast<void*>(window_address); }
+
+// ff13 port: the rest of the Switch 1 layer's interface (guest_memory_switch.h), which fnxf_xiii's renderer calls for
+// its GPU mapping of guest memory (guest_gpu_memory.cpp, fnxf_xiii_memexport_zero_copy) and for diagnostics
+// (guest_gpu_probe.cpp, draw.cpp's CPU read watch). None of it exists here: each answers "not available" and the
+// callers take their fallbacks (the export buffers; no watch). The access enum is an int in the ABI.
+bool RexGmWindowToOffset(uint64_t, size_t*) { return false; }
+bool RexGmCommit(size_t, size_t, int) { return true; }  // the arena is committed
+bool RexGmDecommit(size_t, size_t) { return false; }
+bool RexGmFaultIn(uint64_t) { return false; }
+bool RexGmProtect(uint8_t*, size_t, int, int* out_old) {
+  if (out_old) *out_old = 3;  // REX_GM_WRITE: everything stays read/write
+  return false;
+}
+bool RexGmQueryProtect(uint8_t*, size_t*, int* out_access) {
+  if (out_access) *out_access = 3;
+  return true;
+}
+bool RexGmShadowFrom(size_t, size_t*, uint8_t**, size_t*) { return false; }
+bool RexGmMapAllViews(size_t) { return false; }
+uint8_t* RexGmContiguousShadow(size_t, size_t) { return nullptr; }
+bool RexGmPremapViews(size_t, size_t, size_t* mapped_out) {
+  if (mapped_out) *mapped_out = 0;
+  return false;
+}
+bool RexGmPin(size_t, size_t, bool) { return false; }
+bool RexGmIsPinned(uint64_t) { return false; }
 }
 
 #endif  // REX_PLATFORM_SWITCH2

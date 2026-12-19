@@ -54,6 +54,7 @@
 #include <switch.h>
 
 #include "rex/ui/switch_saltynx.h"
+#include "rex/ui/switch_perf_hud.h"  // Switch 2 port (Murasama): RexSwitchPerfHudData
 
 extern "C" {
 void _start(void);

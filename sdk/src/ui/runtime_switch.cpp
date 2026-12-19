@@ -103,6 +103,7 @@ size_t __nx_heap_size = 1024ull * 1024 * 1024;  /* see below */
  * taken from the heap, so the heap must get all the memory kaiHEN gives (libounce's default, as in Trishula). */
 #endif
 
+#if !defined(__SWITCH2__)  /* Switch 2: libounce's own heap setup (all the memory kaiHEN gives), as Murasama */
 /*
  * fnxf_xiii (2026-10-17): libnx's heap setup (4.12, the same steps), but without a loader the heap is the larger of
  * __nx_heap_size and all the memory available (what libnx takes when __nx_heap_size is 0). A console always starts the
@@ -134,6 +135,7 @@ void __libnx_initheap(void) {
   fake_heap_start = static_cast<char*>(addr);
   fake_heap_end = static_cast<char*>(addr) + size;
 }
+#endif
 
 /*
  * The exception handler stack is no longer declared here.
