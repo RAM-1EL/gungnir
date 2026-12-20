@@ -631,8 +631,15 @@ void Save(const Settings &s) {
 // fnxf_xiii (2026-11-08): and with dynamic resolution at every resolution (the lowered picture is enlarged).
 // fnxf_xiii (2026-12-02): 'aa' the Shared page's.
 bool UpscalerUsable(int aa, const Profile &p, int mode) {
+#if defined(__SWITCH2__)
+  // ff13 Switch 2 port (2026-12-20): the output is 1920x1080 in both modes (render/graphics_options.cpp), so below
+  // 1080p the picture is enlarged in hand as well: run 8 (handheld 1280x720, FSR chosen) got bilinear.
+  (void)mode;
+  return aa != kAaFsr3 && (p.resolution != 3 || p.dynres != 0);
+#else
   return aa != kAaFsr3 &&
          (p.resolution == 0 || p.dynres != 0 || (mode == 1 && (p.resolution == 1 || p.resolution == 2)));
+#endif
 }
 
 // fnxf_xiii (2026-11-07): the console's mode as the game should take it: Reverse-NX's when its overlay rules, else the
