@@ -11,3 +11,5 @@ out-codegen.log
 out-nx2-*.log
 app/fnxf_xiii_manifest.batched.toml
 app/generated/
+# Switch 2 port: release zips and notes (switch2/tools/make-release.sh)
+/dist/
