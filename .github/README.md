@@ -1,5 +1,10 @@
 # Gungnir: Final Fantasy XIII on the Nintendo Switch 2
 
+> **Download: [Gungnir zip, on the releases page](https://github.com/RAM-1EL/gungnir/releases)**
+> (under Assets; the "Source code" archives have no NRO).
+> **Do not use fnxf_xiii's own releases on a Switch 2**: they are the Switch 1 build. The fnxf_xiii links on this page
+> are credits only.
+
 Gungnir is a Switch 2 port of **[fnxf_xiii](https://github.com/recomp-nx/fnxf_xiii) by recomp-nx**, the static
 recompilation of the Xbox 360 release of Final Fantasy XIII for the Switch, running under
 [kaiHEN](https://github.com/ouncebrew/kaihen). All the work of the recompilation itself, the renderer, the settings
@@ -35,7 +40,8 @@ The code of this port is written with Claude (Anthropic's AI), under the directi
 
 ## Installing
 
-1. Download the release zip and copy its `switch` folder to the root of the SD card.
+1. Download `Gungnir-<version>.zip` from [this repository's releases](https://github.com/RAM-1EL/gungnir/releases)
+   (not fnxf_xiii's: those are the Switch 1 build) and copy its `switch` folder to the root of the SD card.
 2. Copy the contents of **your disc 1** to `sdmc:/switch/fnxf_xiii/assets/`, then the contents of discs 2 and 3,
    skipping every file that is already there under the same name.
 3. Start the game from hbmenu.
