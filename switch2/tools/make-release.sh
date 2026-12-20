@@ -134,8 +134,17 @@ Install:
      files already there (default.xex, nxeart, white_data/ in assets/).
   3. Start it from hbmenu. The first start compiles the game's shaders: about 8 minutes, once.
 
-Boot menu: hold A, L or R while the game starts. Suggested settings: handheld 720p with FSR, or 900p;
-1080p on the dock. L3 + R3 shows a performance counter. Saves: sdmc:/switch/fnxf_xiii/User/.
+Boot menu: it opens by itself at the first start; then hold A, L or R while the game starts. Its defaults are
+the game's own (1024x576, 30 fps). Tested settings: handheld frame interval 1 (60 fps), 1280x720, upscaler FSR 1;
+docked 1920x1080. L3 + R3 shows a performance counter. Saves: sdmc:/switch/fnxf_xiii/User/.
+
+Known limits: shader compiling at the first start (about 8 minutes, once); short hitches when the game meets a
+new shader variant in play; 1920x1080 in handheld mode runs at 45-50 fps; one crash in testing is unexplained.
+
+Reporting a bug: say what you were doing, where, in which mode and with which settings. After a crash, copy the
+folder sdmc:/switch/fnxf_xiii/log (rex_crash.log in it, if there is one) BEFORE starting the game
+again: a new start can replace them. No fnxf_xiii.toml comes with this zip on purpose (it turns on performance
+measurements that cost speed): do not add one unless you are asked to.
 If shader compiling failed or is stuck after an update, delete sdmc:/switch/fnxf_xiii/shaders/ and copy the
 three .txt files of this zip there again.
 
@@ -147,7 +156,7 @@ EOF
 # 5b. only what may be shipped
 BAD=$(cd "$STAGE" && find . -type f | grep -v -E '^\./(README\.txt|LICENSE\.txt|uam2-raw-handles\.patch|switch/fnxf_xiii/(fnxf_xiii\.nro|shaders/(fnxf_xiii_uam_paths|fnxf_xiii_variants|pipeline_list)_release\.txt|lang/pl\.zip|assets/PUT-YOUR-GAME-HERE\.txt))$' || true)
 [ -z "$BAD" ] || die "files not on the allowed list: $BAD"
-if (cd "$STAGE" && find . -iname '*.xex' -o -iname '*.iso' -o -iname '*.wmp' -o -iname '*.x360.bin' -o -path '*generated*' | grep -q .); then
+if (cd "$STAGE" && find . -iname '*.xex' -o -iname '*.iso' -o -iname '*.wmp' -o -iname '*.x360.bin' -o -iname '*.toml' -o -path '*generated*' | grep -q .); then
     die "game data in the stage"
 fi
 

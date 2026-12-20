@@ -53,25 +53,41 @@ Saves go to `sdmc:/switch/fnxf_xiii/User/`.
 
 ## Settings
 
-Hold **A, L or R** while the game starts to open the boot menu (language, frame rate, resolution, anti-aliasing,
-upscaler...), with separate graphics settings for handheld and docked play. Suggested:
+The boot menu opens by itself at the first start; after that, hold **A, L or R** while the game starts to open it
+again. It sets the language, the frame interval (1 = 60 fps, 2 = 30 fps), the 3D resolution, anti-aliasing and the
+upscaler, with separate pages for handheld and docked play and a shared page for anti-aliasing and the upscaler.
 
-| Mode | Resolution | Upscaler |
-| --- | --- | --- |
-| Handheld | 720p | FSR (smooth 60 fps) |
-| Handheld | 900p | (sharper, a bit slower) |
-| Docked | 1080p | |
+Its defaults are fnxf_xiii's (the game's own 1024x576 at 30 fps, MSAA 2x, Lanczos). The settings tested on the
+Switch 2 are:
 
-Press **L3 + R3** in game to show a performance counter (frames per second, average and longest frame).
+| Mode | Frame interval | Resolution | Upscaler |
+| --- | --- | --- | --- |
+| Handheld | 1 (60 fps) | 1280x720 | FSR 1 |
+| Docked | 1 | 1920x1080 | |
+
+1600x900 in handheld mode is sharper and a bit slower. Press **L3 + R3** in game to show a performance counter
+(frames per second, average and longest frame).
 
 ## Known limits
 
-- 1080p in handheld mode holds 45-50 fps: the GPU is the limit there.
-- Short freezes can happen when the game needs a shader variant it has not met before; it is compiled on the spot
-  and kept for the next time.
-- A crash shows kaiHEN's generic error screen only. Reports are welcome: say what you were doing, and attach the
-  logs from `sdmc:/switch/fnxf_xiii/` if there are any.
+- The first start compiles the game's shaders: about 8 minutes, once.
+- Short hitches can happen in game when the game needs a shader variant it has not met before; it is compiled on the
+  spot and kept for the next time.
+- 1920x1080 in handheld mode runs at 45-50 fps: the GPU is the limit there.
+- One crash in testing (after about 4 minutes of play) is still unexplained, and could not be reproduced since.
+- A crash shows kaiHEN's generic error screen only: see [Reporting a bug](#reporting-a-bug).
 - The game's other languages come from fnxf_xiii's language packs (`lang/`), as upstream.
+
+## Reporting a bug
+
+Open an issue and say what you were doing, where in the game, and in which mode (handheld or docked) with which
+settings. **After a crash, do not start the game again before you have copied the logs**: a new start can replace
+them. Take the SD card's `sdmc:/switch/fnxf_xiii/log` folder (with `rex_crash.log` in it, if there is
+one), zip it and attach it to the issue.
+
+No `fnxf_xiii.toml` comes with the release on purpose: the one used in development turns on performance
+measurements (frame timing and a GPU profile written to the log every 10 seconds) that cost a little speed. Do not
+add one unless you are asked to.
 
 ## Safety
 
