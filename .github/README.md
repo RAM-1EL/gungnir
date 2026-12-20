@@ -57,16 +57,16 @@ The boot menu opens by itself at the first start; after that, hold **A, L or R**
 again. It sets the language, the frame interval (1 = 60 fps, 2 = 30 fps), the 3D resolution, anti-aliasing and the
 upscaler, with separate pages for handheld and docked play and a shared page for anti-aliasing and the upscaler.
 
-Its defaults are fnxf_xiii's (the game's own 1024x576 at 30 fps, MSAA 2x, Lanczos). The settings tested on the
-Switch 2 are:
+Recommended settings:
 
 | Mode | Frame interval | Resolution | Upscaler |
 | --- | --- | --- | --- |
 | Handheld | 1 (60 fps) | 1280x720 | FSR 1 |
-| Docked | 1 | 1920x1080 | |
+| Handheld, sharper | 1 | 1600x900 | FSR 1 (a little short of 60 fps in busy scenes) |
+| Docked | | 1920x1080 | |
 
-1600x900 in handheld mode is sharper and a bit slower. Press **L3 + R3** in game to show a performance counter
-(frames per second, average and longest frame).
+1920x1080 in handheld mode runs at 45-50 fps. Press **L3 + R3** in game to show a performance counter (frames per
+second, average and longest frame).
 
 ## Known limits
 

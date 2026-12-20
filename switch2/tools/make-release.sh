@@ -134,9 +134,10 @@ Install:
      files already there (default.xex, nxeart, white_data/ in assets/).
   3. Start it from hbmenu. The first start compiles the game's shaders: about 8 minutes, once.
 
-Boot menu: it opens by itself at the first start; then hold A, L or R while the game starts. Its defaults are
-the game's own (1024x576, 30 fps). Tested settings: handheld frame interval 1 (60 fps), 1280x720, upscaler FSR 1;
-docked 1920x1080. L3 + R3 shows a performance counter. Saves: sdmc:/switch/fnxf_xiii/User/.
+Boot menu: it opens by itself at the first start; then hold A, L or R while the game starts. Recommended
+settings: handheld frame interval 1 (60 fps), 1280x720, upscaler FSR 1; or 1600x900 with FSR 1, sharper but a
+little short of 60 fps in busy scenes; docked 1920x1080. 1920x1080 in handheld mode runs at 45-50 fps.
+L3 + R3 shows a performance counter. Saves: sdmc:/switch/fnxf_xiii/User/.
 
 Known limits: shader compiling at the first start (about 8 minutes, once); short hitches when the game meets a
 new shader variant in play; 1920x1080 in handheld mode runs at 45-50 fps; one crash in testing is unexplained.
