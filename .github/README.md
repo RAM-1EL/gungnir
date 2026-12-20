@@ -1,7 +1,12 @@
-# FNXF XIII NX2: Final Fantasy XIII on the Nintendo Switch 2
+# Gungnir: Final Fantasy XIII on the Nintendo Switch 2
 
-A Switch 2 port of [fnxf_xiii](https://github.com/recomp-nx/fnxf_xiii), the static recompilation of the Xbox 360
-release of Final Fantasy XIII for the Switch, running under [kaiHEN](https://github.com/ouncebrew/kaihen).
+Gungnir is a Switch 2 port of **[fnxf_xiii](https://github.com/recomp-nx/fnxf_xiii) by recomp-nx**, the static
+recompilation of the Xbox 360 release of Final Fantasy XIII for the Switch, running under
+[kaiHEN](https://github.com/ouncebrew/kaihen). All the work of the recompilation itself, the renderer, the settings
+menu and the language packs is fnxf_xiii's; Gungnir adds the Switch 2 layer.
+
+The name: Gungnir is Odin's spear, and Odin is Lightning's Eidolon.
+
 The game's PowerPC code is translated to native ARM64 code ahead of time (ReXGlue); the graphics go through
 drako3d, the Switch 2's deko3d, and the game's shaders are compiled on the console by uam2.
 
@@ -121,7 +126,7 @@ this repository (`app/generated/` is ignored).
    (`FF13_DRAKO3D_ROOT`, `FF13_DRAKO_GLSLANG`). `switch2/drako/drako3d.h`, `drako3d.hpp` and `uam2rt.h`
    are links to the installed headers in `../drako-prefix` (next to this repository): adjust them to your prefix. uam2 needs [`switch2/drako/uam2-raw-handles.patch`](../switch2/drako/uam2-raw-handles.patch)
    (below).
-4. `switch2/tools/make-release.sh` builds, checks and packs the release zip in `dist/`.
+4. `switch2/tools/make-release.sh` builds, checks and packs the release zip (`dist/Gungnir-<version>.zip`).
 
 ### The uam2 patch
 
@@ -140,7 +145,7 @@ those arrays. Apply it to uam2's sources before building uam2rt.
 - [ouncebrew](https://github.com/ouncebrew): kaiHEN, libounce (ounce-devkit), drako3d and uam2
 - [deko3d](https://github.com/devkitPro/deko3d) by fincs, and [devkitPro](https://github.com/devkitPro) for devkitA64
 - The CosmoFF group for the Polish fan translation (in fnxf_xiii's `lang/pl.zip`, with their permission)
-- Switch 2 port: RAMIEL, written with Claude
+- Gungnir (the Switch 2 port): RAMIEL, written with Claude
 
 Third-party code keeps its own licence in its folder; the full list is in [README.md](../README.md#third-party-code).
 

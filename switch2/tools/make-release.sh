@@ -23,14 +23,14 @@
 #     --no-nro       a zip without the NRO (the "sources only" option: shader lists, language pack, notes)
 #   Environment:
 #     VERSION        release version (default 0.1.0)
-#     APP_NAME       title in hbmenu and the zip's name (default "FNXF XIII NX2")
+#     APP_NAME       title in hbmenu and the zip's name (default "Gungnir")
 #     APP_AUTHOR     author in hbmenu (default "RAMIEL, recomp-nx")
 #     BUILD          build folder (default out/nx2, configured as switch2/README.md says)
 #     SKIP_BUILD=1   pack the ELF already in BUILD
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 VERSION=${VERSION:-0.1.0}
-APP_NAME=${APP_NAME:-FNXF XIII NX2}
+APP_NAME=${APP_NAME:-Gungnir}
 APP_AUTHOR=${APP_AUTHOR:-RAMIEL, recomp-nx}
 BUILD=${BUILD:-$ROOT/out/nx2}
 DEVKITPRO=/opt/devkitpro
@@ -110,11 +110,12 @@ NRO_LINE="switch/fnxf_xiii/fnxf_xiii.nro  the homebrew"
 [ "$WITH_NRO" = 1 ] || NRO_LINE="(no NRO in this zip: build it from the sources, see the project page)"
 cat > "$STAGE/README.txt" <<EOF
 $APP_NAME $VERSION - Final Fantasy XIII (Xbox 360) on the Nintendo Switch 2 (kaiHEN)
-Built from commit $COMMIT of the project's branch switch2 (full sources and build guide on the project page).
+Built from commit $COMMIT of branch switch2 of github.com/RAM-1EL/gungnir (sources and build guide).
 
-A port of fnxf_xiii (github.com/recomp-nx/fnxf_xiii, a static recompilation of the Xbox 360 game for the
-Switch 1) to the Switch 2 under kaiHEN, rendering with drako3d and uam2. The code of the port is written with Claude
-(Anthropic's AI).
+A Switch 2 port of fnxf_xiii by recomp-nx (github.com/recomp-nx/fnxf_xiii), the static recompilation of the
+Xbox 360 game for the Switch, running under kaiHEN and rendering with drako3d and uam2. The recompilation, the
+renderer, the settings menu and the language packs are fnxf_xiii's work; Gungnir adds the Switch 2 layer. The code
+of the port is written with Claude (Anthropic's AI). The name: Gungnir is Odin's spear, Lightning's Eidolon.
 
 NO GAME FILE IS INCLUDED. You need your own Final Fantasy XIII Xbox 360 discs.
 
@@ -150,7 +151,7 @@ If shader compiling failed or is stuck after an update, delete sdmc:/switch/fnxf
 three .txt files of this zip there again.
 
 Final Fantasy XIII is (c) SQUARE ENIX. This is a fan project, not affiliated with or endorsed by SQUARE ENIX,
-Microsoft or Nintendo. Switch 2 port by RAMIEL, on fnxf_xiii by recomp-nx.
+Microsoft or Nintendo. Gungnir by RAMIEL, on fnxf_xiii by recomp-nx.
 License: GPL-3.0 (LICENSE.txt). uam2-raw-handles.patch: the change to uam2 (ouncebrew) this build uses.
 EOF
 
