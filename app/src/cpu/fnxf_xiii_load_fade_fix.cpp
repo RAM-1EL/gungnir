@@ -11,6 +11,7 @@
 // came 0.5-1.7 s later (seen in two loads, the half-black field fading in). This shows black instead of those frames:
 // after a save's load (main state STATE_LOAD_END), a DistanceCinema created during the event's end holds the present at
 // black until the zone reaches STATE_FIELD_IDLE (3 s at most); the game runs as before.
+#include <rex/crash_trace.h>
 #include <rex/cvar.h>
 #include <rex/hook.h>
 #include <rex/logging.h>
@@ -66,6 +67,13 @@ extern "C" REX_FUNC(sub_82463578) {
 }
 
 extern "C" REX_FUNC(sub_82448EC8) {
+#if defined(REX_CRASH_TRACE)
+  {
+    const char *to = StateName(base, kZoneStateNames, ctx.r5.u32);
+    if (g_rex_trace_gen || std::strcmp(to, "STATE_FIELD_IDLE") == 0)
+      REX_TRACE_ARM(to);
+  }
+#endif
   static const bool on = REXCVAR_GET(fnxf_xiii_fix_load_fade);
   if (on) {
     const char *to = StateName(base, kZoneStateNames, ctx.r5.u32);
@@ -82,6 +90,7 @@ extern "C" REX_FUNC(sub_82448EC8) {
 }
 
 extern "C" REX_FUNC(sub_82618DC8) {
+  REX_TRACE_ARM_AGAIN("createCinema");
   static const bool on = REXCVAR_GET(fnxf_xiii_fix_load_fade);
   bool check = false;
   if (on) {

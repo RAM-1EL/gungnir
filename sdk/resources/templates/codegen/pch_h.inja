@@ -119,6 +119,9 @@ extern PPCFuncMapping PPCFuncMappings[];
 #else
 #if defined(__clang__)
 #define REX_FUNC_PROLOGUE() __builtin_assume(((size_t)base & 0x1F) == 0)
+#elif defined(REX_CRASH_TRACE)
+#include <rex/crash_trace.h>
+#define REX_FUNC_PROLOGUE() REX_TRACE_FIRST_RUN()
 #elif defined(__GNUC__)
 #define REX_FUNC_PROLOGUE()         \
   do {                              \

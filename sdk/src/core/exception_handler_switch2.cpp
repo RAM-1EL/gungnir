@@ -240,6 +240,7 @@ extern "C" void RexSwitchCrashLog(const char* reason, const ThreadExceptionDump*
 extern "C" {
 alignas(16) u8 __nx_exception_stack[0x10000];
 u64 __nx_exception_stack_size = sizeof(__nx_exception_stack);
+u32 __nx_exception_ignoredebug = 1;  // the handler runs even when a debugger is attached
 }
 
 // In the same object as ExceptionHandler::Install, which is referenced strongly: libnx's reference is weak and would

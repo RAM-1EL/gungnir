@@ -2,6 +2,7 @@
  * @file    gpu/render/textures.cpp
  */
 #include "renut_engine/gpu/render/textures.h"
+#include <rex/crash_trace.h>
 
 #include "renut_engine/frame_timing.h"  // fnxf_xiii (2026-11-05, fnxf_xiii_diag_vsync_timing: the bookkeeping by part)
 
@@ -2377,6 +2378,7 @@ TextureBinding BindTextureLocked(u32 texture_va, const TextureFetch &device_fetc
                     r.desc[1], r.desc[2], r.desc[5], desc[1], desc[2], desc[5]);
       }
     }
+    REX_TRACE_HOT("texture", texture_va, u32(fetch.Format()));
     slot = std::make_unique<HostTexture>();
     slot->guest_va = texture_va;
     std::memcpy(slot->desc, desc, sizeof(desc));

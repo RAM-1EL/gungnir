@@ -17,6 +17,12 @@ endif()
 add_compile_options(-mearly-ra=none -mno-outline-atomics)
 add_link_options(-mearly-ra=none)
 
+# Switch 2 port: a diagnostic build that writes what runs to log/trace.txt as it goes (sdk/include/rex/crash_trace.h).
+option(FF13_CRASH_TRACE "Diagnostic build: log/trace.txt" OFF)
+if(FF13_CRASH_TRACE)
+    add_compile_definitions(REX_CRASH_TRACE=1)
+endif()
+
 # fnxf_xiii (2026-10-30): the optimisation level and link-time optimisation (build_switch.py --opt O2|O3 --lto, the
 # build_switch_o2_lto.bat / build_switch_o3_lto.bat builds, each in a folder of its own). Set before the SDK is added,
 # so its targets get them too. FNXF_XIII_OPT empty: as before (-O3: CMake's Release flags and the SDK's own).

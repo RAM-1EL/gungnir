@@ -77,6 +77,7 @@ std::atomic<uint64_t> g_fnxf_xiii_draws{0}, g_fnxf_xiii_draws_dropped{0};
 #include "renut_engine/gpu/render/fsr1.h"  // fnxf_xiii (2026-10-25)
 #include "renut_engine/gpu/render/fsr3.h"  // fnxf_xiii (2026-11-06)
 #include "renut_engine/frame_interval.h"  // fnxf_xiii (2026-11-08): MoviePlaying
+#include <rex/crash_trace.h>
 #include <rex/cvar.h>
 
 // fnxf_xiii (2026-10-17, a diagnostic for the deko3d renderer's missing river water): draws that read memexport results
@@ -9195,6 +9196,7 @@ bool DrawStateLocked(const u8 *device_state, const DrawCall &call, const ReplayC
   auto *ps = rtw::Timed(rtw::kDrawLookup,  // fnxf_xiii (2026-11-05, seen18, [rtwork])
                         [&] { return FindShaderLocked(device.U32(d3d::kDeviceOffsetPixelShader), RecordKind::PixelShader); });
   ShaderRecord *const ps_found = ps;  // fnxf_xiii (2026-12-19, from mf2_nx, fnxf_xiii_mesh_repeat_fast): as looked up (ps can be taken away below)
+  REX_TRACE_HOT("draw", vs ? vs->hash : 0, ps ? ps->hash : 0);
   // Without a declaration set, the shader fetches as D3DVertexShader_Bind
   // bound it, or else as its own vfetches describe (bundle meshes).
   const VertexDeclarationRecord *declaration = nullptr;
@@ -10585,6 +10587,7 @@ bool DrawStateLocked(const u8 *device_state, const DrawCall &call, const ReplayC
     }
   }
 #endif
+  REX_TRACE_HOT("draw issue", geometry.indexed ? geometry.index_count : geometry.vertex_count, geometry.instance_count);
   if (geometry.indexed) {
     SetIndexBuffer(cmd, geometry.index_view);
     // fnxf_xiii: instanced for a tessellation grid (fnxf_xiii_gpu_tess_grid); 1 for every other indexed draw.

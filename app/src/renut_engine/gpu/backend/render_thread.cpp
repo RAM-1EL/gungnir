@@ -88,6 +88,8 @@ REXCVAR_DEFINE_BOOL(fnxf_xiii_renut_batch_clock, true, "Game/Enhancements",
 #endif
 
 
+#include <rex/crash_trace.h>
+
 namespace renut::gpu {
 void SettleExportsForFence();  // fnxf_xiii (2026-11-16): render/draw.cpp (fnxf_xiii_fence_waits_exports)
 bool StepDeferredMemExportsIdle();  // fnxf_xiii (2026-10-28): render/draw.cpp
@@ -314,6 +316,7 @@ uint64_t g_item_serial = 0;  // fnxf_xiii (2026-11-14, fnxf_xiii_repeat_draw_fas
 
 void ExecuteItem(Item &item);
 void Execute(Item &item) {
+  REX_TRACE_HOT("item", g_item_serial + 1, item.plain ? uint64_t(item.plain) : 0);
   ExecuteItem(item);
 }
 void ExecuteItem(Item &item) {

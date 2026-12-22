@@ -77,6 +77,7 @@ elseif(REXGLUE_PLATFORM_SWITCH)
         # Switch 2 under kaiHEN: one guest arena from the heap, no mirrors, no fault handling (Trishula's layer).
         target_sources(rexcore PRIVATE
             exception_handler_switch2.cpp  # handlers recorded, never called; the SD crash log kept
+            crash_trace_switch2.cpp        # FF13_CRASH_TRACE: log/trace.txt (empty otherwise)
             memory_switch2.cpp             # rex::memory API over the arena
         )
     else()
