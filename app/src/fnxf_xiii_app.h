@@ -17,6 +17,9 @@
 #include <system_error>
 
 #include <rex/cvar.h>
+#if defined(__SWITCH2__)
+extern "C" void RexSwitchStartCrashTest(void);
+#endif
 REXCVAR_DECLARE(bool, log_diagnostics);  // fnxf_xiii (2026-10-26): sdk/src/system/xobject.cpp
 #if REX_PLATFORM_SWITCH
 extern "C" void RexSwitchStackWatermarks(bool on);  // fnxf_xiii (2026-10-26): sdk/src/core/threading_posix.cpp
@@ -95,6 +98,9 @@ class FnxfXiiiApp : public rex::ReXApp {
     fnxf_xiii::LayoutsInit();
     fnxf_xiii::SwitchButtonsInit();  // fnxf_xiii (2026-10-25): the controller picture
     fnxf_xiii::TextureSourcesInit();
+#if defined(__SWITCH2__)
+    RexSwitchStartCrashTest();  // switch_crash_test_seconds (sdk/src/core/exception_handler_switch2.cpp)
+#endif
   }
 
 #if FNXF_XIII_RENUT_RENDERER

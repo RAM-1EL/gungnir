@@ -2,14 +2,16 @@
  * @file        rex/core/exception_handler_switch2.cpp
  * @brief       Host exception handlers on the Switch 2 under kaiHEN, in place of exception_handler_switch.cpp
  *
- * kaiHEN ends the program on a CPU fault (the system's generic error screen): __libnx_exception_handler is never
- * called, so the Switch 1 machinery (commit on first touch, watched pages through a shadow, MMIO emulation,
- * exception slots) cannot work and is left out. Handlers are recorded so Install/Uninstall stay balanced, and
- * nothing calls them: code that relied on a fault has to check addresses itself (Trishula's layer, the same way).
+ * A CPU fault ends the program (the system's generic error screen). kaiHEN's hbloader gives it to the NRO first
+ * (its __libnx_exception_entry, since kaiHEN 20261127): __libnx_exception_handler below writes the registers and the
+ * stack to rex_crash.log, then the program ends. Nothing resumes after a fault, so the Switch 1 machinery (commit on
+ * first touch, watched pages through a shadow, MMIO emulation, exception slots) is left out. Handlers are recorded
+ * so Install/Uninstall stay balanced, and nothing calls them: code that relied on a fault has to check addresses
+ * itself (Trishula's layer, the same way).
  *
  * Kept from exception_handler_switch.cpp: RexSwitchCrashLog, which abort(), exit() and std::terminate call
- * (switch_crash_hooks.c, runtime_switch.cpp) and which writes rex_crash.log to the SD card: on kaiHEN the
- * only trace a crash leaves.
+ * (switch_crash_hooks.c, runtime_switch.cpp) and which writes rex_crash.log to the SD card: the only trace a crash
+ * leaves.
  *
  * @license     BSD 3-Clause License
  *              See LICENSE file in the project root for full license text.
@@ -25,9 +27,11 @@
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
+#include <thread>
 #include <utility>
 
 #include <rex/assert.h>
+#include <rex/cvar.h>
 #include <rex/exception_handler.h>
 
 #include <switch.h>
@@ -40,6 +44,10 @@ extern "C" uint8_t* RexGmBase(void);
 extern "C" size_t RexGmSize(void);
 
 extern "C" void _start(void);
+
+REXCVAR_DEFINE_INT32(switch_crash_test_seconds, 0, "Kernel",
+                     "Switch 2: a deliberate CPU fault this many seconds after the start, to check that rex_crash.log "
+                     "is written (0 = off)");
 
 namespace {
 
@@ -225,6 +233,30 @@ extern "C" void RexSwitchCrashLog(const char* reason, const ThreadExceptionDump*
     WriteCrashFile("\n", 1);
   }
   busy.clear();
+}
+
+// libnx runs the handler on this stack, whichever thread faulted (a stack overflow is reported too). Its own is 1 KB;
+// the report's paths and formatting need more.
+extern "C" {
+alignas(16) u8 __nx_exception_stack[0x10000];
+u64 __nx_exception_stack_size = sizeof(__nx_exception_stack);
+}
+
+// In the same object as ExceptionHandler::Install, which is referenced strongly: libnx's reference is weak and would
+// not pull it out of the library. libnx ends the program (svcBreak) when it returns.
+extern "C" void __libnx_exception_handler(ThreadExceptionDump* ctx) {
+  RexSwitchCrashLog("CPU fault", ctx, ctx->sp.x, ctx->pc.x);
+}
+
+extern "C" void RexSwitchStartCrashTest(void) {
+  const int seconds = REXCVAR_GET(switch_crash_test_seconds);
+  if (seconds <= 0) {
+    return;
+  }
+  std::thread([seconds] {
+    svcSleepThread(int64_t(seconds) * 1000000000ll);
+    *reinterpret_cast<volatile uint32_t*>(uintptr_t(0x10)) = 0xDEAD;
+  }).detach();
 }
 
 namespace rex::arch {
