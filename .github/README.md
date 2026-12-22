@@ -141,6 +141,13 @@ Switch 2. `switch2/drako/vulkan_glsl.hpp` rewrites them as arrays of raw texture
 [`switch2/drako/uam2-raw-handles.patch`](../switch2/drako/uam2-raw-handles.patch) teaches uam2 (ouncebrew) to compile
 those arrays. Apply it to uam2's sources before building uam2rt.
 
+### The drako3d patch
+
+[`switch2/drako/drako3d-queue-memory.patch`](../switch2/drako/drako3d-queue-memory.patch) fixes a crash of drako3d 0.5.1
+that closed the game after some loads and cutscenes: with its command memory nearly full and everything already sent to
+the GPU, the queue got no new memory and aborted (`DkResult_OutOfMemory`). Apply it to drako3d's sources before
+building and installing it.
+
 ## Credits
 
 - [fnxf_xiii](https://github.com/recomp-nx/fnxf_xiii) by recomp-nx: the Switch port this one is built on, its
