@@ -11,6 +11,7 @@
 
 #pragma once
 
+#include <rex/crash_trace.h>
 #include <cstring>
 #include <tuple>
 #include <type_traits>
@@ -54,6 +55,7 @@
 #else
 #define REX_HOOK(subroutine, function)                  \
   extern "C" REX_FUNC(subroutine) {                     \
+    REX_TRACE_CALL(#subroutine, uint32_t(ctx.lr), ctx.r3.u32); \
     REX_EXPORT_CENSUS(#subroutine);                     \
     rex::ppc::HostToGuestFunction<function>(ctx, base); \
   }

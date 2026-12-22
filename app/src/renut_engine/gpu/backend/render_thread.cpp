@@ -318,6 +318,7 @@ void ExecuteItem(Item &item);
 void Execute(Item &item) {
   REX_TRACE_HOT("item", g_item_serial + 1, item.plain ? uint64_t(item.plain) : 0);
   ExecuteItem(item);
+  REX_TRACE_HOT("item done", g_item_serial, 0);
 }
 void ExecuteItem(Item &item) {
   ++g_item_serial;

@@ -7,6 +7,7 @@
 // Renut's side, renut_native_sub_X, when Renut's renderer is chosen.
 #pragma once
 
+#include <rex/crash_trace.h>
 #include <atomic>
 #include <cstdint>
 
@@ -94,6 +95,7 @@ void HookTimeReport(uint64_t frames);
 #define FNXF_XIII_RENUT_HOOK(subroutine, function)                                         \
   REX_EXTERN(__imp__##subroutine);                                                     \
   extern "C" REX_FUNC(subroutine) {                                                    \
+    REX_TRACE_CALL(#subroutine " " #function, uint32_t(ctx.lr), ctx.r3.u32);               \
     if (::fnxf_xiii::renut_gpu::Active()) {                                                \
       FNXF_XIII_RENUT_HOOK_TIMER(#function);                                               \
       ::rex::ppc::HostToGuestFunction<function>(ctx, base);                            \

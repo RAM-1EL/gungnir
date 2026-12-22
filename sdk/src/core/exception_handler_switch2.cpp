@@ -31,6 +31,7 @@
 #include <utility>
 
 #include <rex/assert.h>
+#include <rex/crash_trace.h>
 #include <rex/cvar.h>
 #include <rex/exception_handler.h>
 
@@ -246,6 +247,10 @@ u32 __nx_exception_ignoredebug = 1;  // the handler runs even when a debugger is
 // In the same object as ExceptionHandler::Install, which is referenced strongly: libnx's reference is weak and would
 // not pull it out of the library. libnx ends the program (svcBreak) when it returns.
 extern "C" void __libnx_exception_handler(ThreadExceptionDump* ctx) {
+#if defined(REX_CRASH_TRACE)
+  RexTraceLine("!! CPU fault", ctx->pc.x, ctx->far.x);
+  RexTraceLine("!! CPU fault (lr, esr)", ctx->lr.x, ctx->esr);
+#endif
   RexSwitchCrashLog("CPU fault", ctx, ctx->sp.x, ctx->pc.x);
 }
 

@@ -21,6 +21,7 @@ add_link_options(-mearly-ra=none)
 option(FF13_CRASH_TRACE "Diagnostic build: log/trace.txt" OFF)
 if(FF13_CRASH_TRACE)
     add_compile_definitions(REX_CRASH_TRACE=1)
+    add_link_options(-Wl,--wrap=diagAbortWithResult,--wrap=svcBreak,--wrap=svcExitProcess)
 endif()
 
 # fnxf_xiii (2026-10-30): the optimisation level and link-time optimisation (build_switch.py --opt O2|O3 --lto, the
