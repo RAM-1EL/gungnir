@@ -98,24 +98,4 @@ extern "C" void RexTraceArm(const char* why) {
   g_rex_trace_gen = next && next != REX_TRACE_EVERY ? next : 1;
 }
 
-// The library's own ends (a failed check in libounce, deko3d's errors): no exception, no abort(), so no rex_crash.log.
-extern "C" {
-void __real_diagAbortWithResult(Result res) __attribute__((noreturn));
-void __wrap_diagAbortWithResult(Result res) __attribute__((noreturn));
-void __wrap_diagAbortWithResult(Result res) {
-  RexTraceLine("!! diagAbortWithResult", reinterpret_cast<uint64_t>(__builtin_return_address(0)), res);
-  __real_diagAbortWithResult(res);
-}
-Result __real_svcBreak(u32 reason, uintptr_t address, uintptr_t size);
-Result __wrap_svcBreak(u32 reason, uintptr_t address, uintptr_t size) {
-  RexTraceLine("!! svcBreak", reinterpret_cast<uint64_t>(__builtin_return_address(0)), reason);
-  return __real_svcBreak(reason, address, size);
-}
-void __real_svcExitProcess(void) __attribute__((noreturn));
-void __wrap_svcExitProcess(void) __attribute__((noreturn));
-void __wrap_svcExitProcess(void) {
-  RexTraceLine("!! svcExitProcess", reinterpret_cast<uint64_t>(__builtin_return_address(0)), 0);
-  __real_svcExitProcess();
-}
-}
 #endif

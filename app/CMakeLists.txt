@@ -16,12 +16,13 @@ endif()
 # Switch toolchain flags (see the measurements behind them in the project's history).
 add_compile_options(-mearly-ra=none -mno-outline-atomics)
 add_link_options(-mearly-ra=none)
+# Switch 2 port: libounce's own aborts write rex_crash.log first (sdk/src/core/exception_handler_switch2.cpp).
+add_link_options(-Wl,--wrap=diagAbortWithResult)
 
 # Switch 2 port: a diagnostic build that writes what runs to log/trace.txt as it goes (sdk/include/rex/crash_trace.h).
 option(FF13_CRASH_TRACE "Diagnostic build: log/trace.txt" OFF)
 if(FF13_CRASH_TRACE)
     add_compile_definitions(REX_CRASH_TRACE=1)
-    add_link_options(-Wl,--wrap=diagAbortWithResult,--wrap=svcBreak,--wrap=svcExitProcess)
 endif()
 
 # fnxf_xiii (2026-10-30): the optimisation level and link-time optimisation (build_switch.py --opt O2|O3 --lto, the

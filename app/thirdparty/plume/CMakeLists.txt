@@ -46,6 +46,9 @@ target_include_directories(plume PUBLIC
 endif()
 # fnxf_xiii: no LSFG-VK; plume_lsfg_stub.cpp declines frame generation (the bridge header is next to plume's sources).
 target_include_directories(plume PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+if(FF13_CRASH_TRACE)
+    target_include_directories(plume PRIVATE "${REXSDK_DIR}/include")  # rex/crash_trace.h
+endif()
 target_sources(plume PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/plume_lsfg_stub.cpp")
 target_compile_features(plume PUBLIC cxx_std_20)
 # No Vulkan driver: the parent links stubs that answer "not available" (sdk/src/ui/switch_vulkan_stubs.c).

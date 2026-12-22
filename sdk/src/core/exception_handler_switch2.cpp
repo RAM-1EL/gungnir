@@ -254,6 +254,33 @@ extern "C" void __libnx_exception_handler(ThreadExceptionDump* ctx) {
   RexSwitchCrashLog("CPU fault", ctx, ctx->sp.x, ctx->pc.x);
 }
 
+// libounce's own ends (a failed check of its own, drako3d's errors: dk::detail::RaiseError) are neither a CPU fault nor
+// abort(): they closed the program without a word. Linked with --wrap (app/CMakeLists.txt).
+extern "C" {
+void __real_diagAbortWithResult(Result res) __attribute__((noreturn));
+void __wrap_diagAbortWithResult(Result res) __attribute__((noreturn));
+void __wrap_diagAbortWithResult(Result res) {
+  char reason[96];
+  std::snprintf(reason, sizeof(reason), "diagAbortWithResult 0x%x (module %u, description %u)", res, R_MODULE(res),
+                R_DESCRIPTION(res));
+#if defined(REX_CRASH_TRACE)
+  RexTraceLine("!! diagAbortWithResult", reinterpret_cast<uint64_t>(__builtin_return_address(0)), res);
+  auto* frame = static_cast<uint64_t*>(__builtin_frame_address(0));
+  for (int i = 0; i < 24; ++i) {
+    MemoryInfo mi;
+    if ((reinterpret_cast<uint64_t>(frame) & 7) || !QueryReadable(reinterpret_cast<uint64_t>(frame), 16, &mi)) break;
+    RexTraceLine("!! called from image+", frame[1] - reinterpret_cast<uint64_t>(&_start), uint64_t(i));
+    auto* next = reinterpret_cast<uint64_t*>(frame[0]);
+    if (next <= frame) break;
+    frame = next;
+  }
+#endif
+  RexSwitchCrashLog(reason, nullptr, reinterpret_cast<uint64_t>(__builtin_frame_address(0)),
+                    reinterpret_cast<uint64_t>(__builtin_return_address(0)));
+  __real_diagAbortWithResult(res);
+}
+}
+
 extern "C" void RexSwitchStartCrashTest(void) {
   const int seconds = REXCVAR_GET(switch_crash_test_seconds);
   if (seconds <= 0) {

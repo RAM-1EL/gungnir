@@ -3,6 +3,11 @@
 // the queue and the swapchain are in plume_deko3d_commands.cpp. docs/deko3d-renderer.md is the design; the facts about
 // deko3d 0.5.0 used here (and its bugs) are listed there with where they were found.
 //
+#if defined(REX_CRASH_TRACE)
+#include <rex/crash_trace.h>
+#else
+#define REX_TRACE_HOT(what, a, b) ((void)0)
+#endif
 #include "plume_deko3d.h"
 #include "plume_deko3d_spec_defaults.h"
 
@@ -1361,6 +1366,7 @@ namespace plume {
         static std::atomic<uint64_t> total{0};
         static std::atomic<uint32_t> logged{0};
         const uint64_t before = total.fetch_add(m.size);
+        REX_TRACE_HOT(what, m.size, before);  // Switch 2 port: FF13_CRASH_TRACE
         // fnxf_xiii (2026-10-19, render-thread proposal 18): 24 lines, not 96 (each walks the heap and writes the SD card,
         // on the thread making the block: the render thread for the upload ring's chunks).
         if ((size >= (8u << 20) || (before >> 26) != ((before + m.size) >> 26)) && logged.fetch_add(1) < 24) {
