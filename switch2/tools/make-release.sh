@@ -5,7 +5,7 @@
 #   switch/fnxf_xiii/shaders/*.txt        upstream's recorded shader lists (hashes and pipeline states, no shader code)
 #   switch/fnxf_xiii/lang/pl.zip          upstream's Polish language pack (made with the translators' permission)
 #   switch/fnxf_xiii/assets/              empty, with a note: the user's own extracted discs go there
-#   README.txt, LICENSE.txt, uam2-raw-handles.patch
+#   README.txt, LICENSE.txt, uam2-raw-handles.patch, drako3d-queue-memory.patch
 #
 # Never in the zip: default.xex, disc contents, ISOs, shaders built from the game, app/generated/ (the code
 # translated from the xex is only inside the NRO, see switch2/README.md, "Legal"). The script checks the staged files
@@ -22,14 +22,14 @@
 #   switch2/tools/make-release.sh [--no-nro]
 #     --no-nro       a zip without the NRO (the "sources only" option: shader lists, language pack, notes)
 #   Environment:
-#     VERSION        release version (default 0.1.0)
+#     VERSION        release version (default 0.1.1)
 #     APP_NAME       title in hbmenu and the zip's name (default "Gungnir")
 #     APP_AUTHOR     author in hbmenu (default "RAMIEL, recomp-nx")
 #     BUILD          build folder (default out/nx2, configured as switch2/README.md says)
 #     SKIP_BUILD=1   pack the ELF already in BUILD
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
-VERSION=${VERSION:-0.1.0}
+VERSION=${VERSION:-0.1.1}
 APP_NAME=${APP_NAME:-Gungnir}
 APP_AUTHOR=${APP_AUTHOR:-RAMIEL, recomp-nx}
 BUILD=${BUILD:-$ROOT/out/nx2}
@@ -105,7 +105,7 @@ disc 1 first, then discs 2 and 3, skipping the files that are already there. You
 white_data/ here. No game file comes with this port.
 EOF
 cp LICENSE "$STAGE/LICENSE.txt"
-cp switch2/drako/uam2-raw-handles.patch "$STAGE/"
+cp switch2/drako/uam2-raw-handles.patch switch2/drako/drako3d-queue-memory.patch "$STAGE/"
 NRO_LINE="switch/fnxf_xiii/fnxf_xiii.nro  the homebrew"
 [ "$WITH_NRO" = 1 ] || NRO_LINE="(no NRO in this zip: build it from the sources, see the project page)"
 cat > "$STAGE/README.txt" <<EOF
@@ -141,7 +141,9 @@ little short of 60 fps in busy scenes; docked 1920x1080. 1920x1080 in handheld m
 L3 + R3 shows a performance counter. Saves: sdmc:/switch/fnxf_xiii/User/.
 
 Known limits: shader compiling at the first start (about 8 minutes, once); short hitches when the game meets a
-new shader variant in play; 1920x1080 in handheld mode runs at 45-50 fps; one crash in testing is unexplained.
+new shader variant in play; 1920x1080 in handheld mode runs at 45-50 fps; the whole game has not been played through.
+
+Updating from 0.1.0: replace switch/fnxf_xiii/fnxf_xiii.nro, nothing else. Saves, settings and compiled shaders stay.
 
 Reporting a bug: say what you were doing, where, in which mode and with which settings. After a crash, copy the
 folder sdmc:/switch/fnxf_xiii/log (rex_crash.log in it, if there is one) BEFORE starting the game
@@ -152,11 +154,12 @@ three .txt files of this zip there again.
 
 Final Fantasy XIII is (c) SQUARE ENIX. This is a fan project, not affiliated with or endorsed by SQUARE ENIX,
 Microsoft or Nintendo. Gungnir by RAMIEL, on fnxf_xiii by recomp-nx.
-License: GPL-3.0 (LICENSE.txt). uam2-raw-handles.patch: the change to uam2 (ouncebrew) this build uses.
+License: GPL-3.0 (LICENSE.txt). uam2-raw-handles.patch and drako3d-queue-memory.patch: the changes to uam2
+and drako3d (ouncebrew) this build uses.
 EOF
 
 # 5b. only what may be shipped
-BAD=$(cd "$STAGE" && find . -type f | grep -v -E '^\./(README\.txt|LICENSE\.txt|uam2-raw-handles\.patch|switch/fnxf_xiii/(fnxf_xiii\.nro|shaders/(fnxf_xiii_uam_paths|fnxf_xiii_variants|pipeline_list)_release\.txt|lang/pl\.zip|assets/PUT-YOUR-GAME-HERE\.txt))$' || true)
+BAD=$(cd "$STAGE" && find . -type f | grep -v -E '^\./(README\.txt|LICENSE\.txt|uam2-raw-handles\.patch|drako3d-queue-memory\.patch|switch/fnxf_xiii/(fnxf_xiii\.nro|shaders/(fnxf_xiii_uam_paths|fnxf_xiii_variants|pipeline_list)_release\.txt|lang/pl\.zip|assets/PUT-YOUR-GAME-HERE\.txt))$' || true)
 [ -z "$BAD" ] || die "files not on the allowed list: $BAD"
 if (cd "$STAGE" && find . -iname '*.xex' -o -iname '*.iso' -o -iname '*.wmp' -o -iname '*.x360.bin' -o -iname '*.toml' -o -path '*generated*' | grep -q .); then
     die "game data in the stage"

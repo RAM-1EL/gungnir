@@ -26,7 +26,7 @@ The code of this port is written with Claude (Anthropic's AI), under the directi
 
 ## Status
 
-- Plays on the console with picture and sound (tested in short sessions at the start of the game; a full playthrough is not done yet).
+- Plays on the console with picture and sound (a tester played several hours in a row; a full playthrough is not done yet).
 - 60 fps at 720p in handheld mode (the game's 60 fps setting); 1080p runs at 45-50 fps in handheld mode, limited by
   the GPU.
 - The first start compiles all the game's shaders (about 22,400) in about 8 minutes, once.
