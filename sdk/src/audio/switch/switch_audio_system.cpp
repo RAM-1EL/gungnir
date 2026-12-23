@@ -20,6 +20,7 @@
 #include <rex/assert.h>
 #include <rex/audio/conversion.h>
 #include <rex/audio/flags.h>
+#include <rex/audio/switch/audio_diag.h>
 #include <rex/cvar.h>
 #include <rex/logging.h>
 
@@ -41,6 +42,13 @@ REXCVAR_DEFINE_INT32(audio_switch_frames_in_queue, 10, "Audio",
                      "(cushion; 10 = 53 ms, 6 up to build 105). A longer queue lets the game wait without cutting the "
                      "output, at the cost of latency: masseffect_audio_wait_server_ms waits up to 30 ms; read "
                      "when the audio is opened");
+
+#if REX_PLATFORM_SWITCH2
+REXCVAR_DEFINE_BOOL(audio_switch_protect, true, "Audio",
+                    "Switch 2: turn the volume down for the time of a peak above full scale instead of cutting it flat, "
+                    "and fade around a frame the game delivered late instead of jumping to silence "
+                    "(rex/audio/switch/output_protect.h); read when the audio is opened");
+#endif
 
 namespace rex::audio::nx {
 
@@ -68,6 +76,33 @@ constexpr u64 kWaitTimeoutNs = 100'000'000;
 constexpr u64 kPumpIntervalNs = 1'000'000'000ull * SwitchAudioDriver::kChannelSamples / 48000;
 constexpr size_t kTargetQueuedFrames = 6;
 constexpr size_t kMinQueuedFrames = 2;
+
+#if REX_PLATFORM_SWITCH2
+// conversion::sequential_6_BE_to_interleaved_2_LE without its clamp: PeakLimiter needs to see what is above 1.0.
+void FoldUnclamped(float* output, const float* input, size_t n, const StereoFold& fold, float gain) {
+  const float scale = fold.scale * gain;
+#if defined(REX_AUDIO_DIAG)
+  float peaks[6] = {};
+#endif
+  for (size_t i = 0; i < n; ++i) {
+    float ch[6];
+    for (size_t c = 0; c < 6; ++c) {
+      ch[c] = rex::byte_swap(input[c * n + i]);
+#if defined(REX_AUDIO_DIAG)
+      peaks[c] = std::max(peaks[c], std::fabs(ch[c]));
+#endif
+    }
+    const float mid = ch[2] * fold.center + ch[3] * fold.lfe;
+    const float left = (ch[0] + mid + ch[4] * fold.surround) * scale;
+    const float right = (ch[1] + mid + ch[5] * fold.surround) * scale;
+    output[i * 2] = std::isfinite(left) ? left : 0.0f;
+    output[i * 2 + 1] = std::isfinite(right) ? right : 0.0f;
+  }
+#if defined(REX_AUDIO_DIAG)
+  AudioDiagChannelPeaks(peaks);
+#endif
+}
+#endif
 
 }  // namespace
 
@@ -113,12 +148,21 @@ bool SwitchAudioDriver::MixFrameInto(float* stereo_out, const StereoFold& fold, 
   {
     std::lock_guard<std::mutex> guard(frames_mutex_);
     if (frames_queued_.empty()) {
+#if REX_PLATFORM_SWITCH2
+      if (protect_) fader_.Missing(stereo_out, kChannelSamples);
+#endif
       return false;
     }
     frame = frames_queued_.front();
     frames_queued_.pop();
   }
   std::array<float, kChannelSamples * 2> folded;
+#if REX_PLATFORM_SWITCH2
+  if (protect_) {
+    FoldUnclamped(folded.data(), frame, kChannelSamples, fold, gain);
+    fader_.Frame(folded.data(), kChannelSamples);
+  } else
+#endif
   conversion::sequential_6_BE_to_interleaved_2_LE(folded.data(), frame, kChannelSamples, fold,
                                                   gain);
   for (size_t i = 0; i < folded.size(); ++i) {
@@ -157,6 +201,8 @@ struct SwitchAudioSystem::Output {
   std::array<AudioDriverWaveBuf, kBufferCount> waves{};
   void* pool = nullptr;
   size_t pool_bytes = 0;
+  bool protect = false;  // audio_switch_protect, read when audio is opened
+  PeakLimiter limiter;
 #endif
   Thread thread{};
   bool thread_created = false;
@@ -192,6 +238,9 @@ X_STATUS SwitchAudioSystem::CreateDriver([[maybe_unused]] size_t index,
     return X_STATUS_UNSUCCESSFUL;
   }
   auto driver = new SwitchAudioDriver(memory_, semaphore);
+#if REX_PLATFORM_SWITCH2
+  driver->SetProtect(output_->protect);
+#endif
   {
     std::lock_guard<std::mutex> guard(drivers_mutex_);
     drivers_.push_back(driver);
@@ -223,6 +272,7 @@ bool SwitchAudioSystem::StartOutput() {
   // silent, but it must exist: with no driver, the game's XAudio2Create failed, MGR skipped its sound system and its
   // main thread then blocked for ever on that system's critical section (a null object) before the first frame. A
   // thread takes one frame from every client each 256 samples at 48 kHz, as the console would play them, and drops it.
+  output->protect = REXCVAR_GET(audio_switch_protect);
   if (StartAudren(*output)) {
     output_ = std::move(output);
     output_->running = true;
@@ -236,6 +286,9 @@ bool SwitchAudioSystem::StartOutput() {
     if (R_SUCCEEDED(rc_audren)) {
       REXLOG_INFO("SwitchAudioSystem: Switch 2: audren, 48 kHz stereo, {} buffers of {} samples", kBufferCount,
                   kBufferSamples);
+#if defined(REX_AUDIO_DIAG)
+      AudioDiagStart(output_->protect);
+#endif
       return true;
     }
     REXLOG_ERROR("SwitchAudioSystem: audren mixer thread failed: 0x{:08X}", rc_audren);
@@ -357,6 +410,9 @@ void SwitchAudioSystem::StopOutput() {
     return;
   }
   output_->running = false;
+#if REX_PLATFORM_SWITCH2 && defined(REX_AUDIO_DIAG)
+  AudioDiagStop();
+#endif
   if (output_->thread_created) {
     threadWaitForExit(&output_->thread);
     threadClose(&output_->thread);
@@ -403,15 +459,32 @@ void SwitchAudioSystem::FillAndAppend(size_t buffer_index) {
           ++frames_mixed;
         } else {
           ++frames_missing;
+#if REX_PLATFORM_SWITCH2 && defined(REX_AUDIO_DIAG)
+          AudioDiagMissing();
+#endif
         }
       }
     }
   }
+#if REX_PLATFORM_SWITCH2 && defined(REX_AUDIO_DIAG)
+  AudioDiagRaw(output.mix.data(), kBufferSamples);
+#endif
   s16* samples = output.samples[buffer_index];
   bool pcm_nonzero = false;
   // How much the mix saturates before it is clipped (the crackling in handheld mode). Counting only.
   float pico = 0.0f;
   uint32_t saturated = 0;
+#if REX_PLATFORM_SWITCH2
+  // The counters see the mix as the game made it; the loop below, what the limiter leaves.
+  float lowest_gain = 1.0f;
+  if (output.protect) {
+    for (const float v : output.mix) {
+      pico = std::max(pico, std::fabs(v));
+      saturated += std::fabs(v) > 1.0f ? 1 : 0;
+    }
+    lowest_gain = output.limiter.Process(output.mix.data(), kBufferSamples);
+  }
+#endif
   if (REXCVAR_GET(audio_mute)) {
     std::memset(samples, 0, kBufferBytes);
   } else {
@@ -428,6 +501,9 @@ void SwitchAudioSystem::FillAndAppend(size_t buffer_index) {
   RexSwitchPerfAdd(22, pico >= 0.98f ? 1 : 0);
   RexSwitchPerfMax(23, static_cast<u64>(std::min(pico, 100.0f) * 10000.0f));
 #if REX_PLATFORM_SWITCH2
+#if defined(REX_AUDIO_DIAG)
+  AudioDiagGain(lowest_gain);
+#endif
   armDCacheFlush(samples, kBufferBytes);
   const bool queued = audrvVoiceAddWaveBuf(&output.drv, 0, &output.waves[buffer_index]);
   Result rc = queued ? 0 : MAKERESULT(Module_Libnx, LibnxError_BadInput);
@@ -525,7 +601,21 @@ void SwitchAudioSystem::AudrenThreadMain() {
   Output& output = *output_;
   const u64 interval = armNsToTicks(kPumpIntervalNs);
   u64 deadline = armGetSystemTick() + interval;
+#if defined(REX_AUDIO_DIAG)
+  bool first = true;
+#endif
   while (output.running.load(std::memory_order_relaxed)) {
+#if defined(REX_AUDIO_DIAG)
+    size_t played = 0;
+    for (const auto& wave : output.waves)
+      played += wave.state == AudioDriverWaveBufState_Free || wave.state == AudioDriverWaveBufState_Done;
+    if (played == kBufferCount && !first) AudioDiagDry();
+    first = false;
+    if (played) {
+      std::lock_guard<std::mutex> guard(drivers_mutex_);
+      for (SwitchAudioDriver* driver : drivers_) AudioDiagQueue(driver->QueuedFrames());
+    }
+#endif
     for (size_t b = 0; b < kBufferCount; ++b) {
       const auto state = output.waves[b].state;
       if (state == AudioDriverWaveBufState_Free || state == AudioDriverWaveBufState_Done) {

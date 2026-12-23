@@ -19,6 +19,8 @@
 #include <rex/audio/audio_driver.h>
 #include <rex/audio/audio_system.h>
 #include <rex/audio/downmix.h>
+#include <rex/audio/switch/output_protect.h>
+#include <rex/platform.h>
 #include <rex/thread.h>
 
 namespace rex::audio::nx {
@@ -46,8 +48,15 @@ class SwitchAudioDriver final : public AudioDriver {
   // frame request (a semaphore release).
   size_t QueuedFrames();
   void RequestFrame();
+#if REX_PLATFORM_SWITCH2
+  void SetProtect(bool protect) { protect_ = protect; }  // audio_switch_protect
+#endif
 
  private:
+#if REX_PLATFORM_SWITCH2
+  bool protect_ = false;
+  GapFader fader_;
+#endif
   rex::thread::Semaphore* semaphore_;
   std::mutex frames_mutex_;
   std::queue<float*> frames_queued_;

@@ -24,6 +24,11 @@ option(FF13_CRASH_TRACE "Diagnostic build: log/trace.txt" OFF)
 if(FF13_CRASH_TRACE)
     add_compile_definitions(REX_CRASH_TRACE=1)
 endif()
+# Same idea for the sound: log/audio.txt (sdk/include/rex/audio/switch/audio_diag.h).
+option(FF13_AUDIO_DIAG "Diagnostic build: log/audio.txt" OFF)
+if(FF13_AUDIO_DIAG)
+    add_compile_definitions(REX_AUDIO_DIAG=1)
+endif()
 
 # fnxf_xiii (2026-10-30): the optimisation level and link-time optimisation (build_switch.py --opt O2|O3 --lto, the
 # build_switch_o2_lto.bat / build_switch_o3_lto.bat builds, each in a folder of its own). Set before the SDK is added,

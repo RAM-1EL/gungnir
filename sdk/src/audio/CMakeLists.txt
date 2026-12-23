@@ -14,7 +14,7 @@ add_library(rexaudio OBJECT
 )
 add_library(rex::audio ALIAS rexaudio)
 # fnxf_xiii (2026-10-29): the Switch only: libnx's audout back end.
-target_sources(rexaudio PRIVATE switch/switch_audio_system.cpp)
+target_sources(rexaudio PRIVATE switch/switch_audio_system.cpp switch/audio_diag_switch2.cpp)
 
 rex_target_pch(rexaudio
     <mutex>
