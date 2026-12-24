@@ -46,7 +46,12 @@
 #include <switch.h>  // svcGetInfo: the thread's own CPU time
 #endif
 
-REXCVAR_DEFINE_BOOL(fnxf_xiii_diag_vsync_timing, false, "Game/Diagnostics",
+#if defined(REX_AUDIO_DIAG)
+constexpr bool kVsyncTimingDefault = true;  // the audio test build measures by itself
+#else
+constexpr bool kVsyncTimingDefault = false;
+#endif
+REXCVAR_DEFINE_BOOL(fnxf_xiii_diag_vsync_timing, kVsyncTimingDefault, "Game/Diagnostics",
                     "Diagnostic: each frame's stages (game frame start, Swap, render, acquire, submit, present, GPU "
                     "done) timed against the display's refresh; a [vsync] line every 10 s and one per frame that missed "
                     "its refresh (renut_engine/frame_timing.cpp)")

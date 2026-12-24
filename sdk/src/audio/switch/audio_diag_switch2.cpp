@@ -55,20 +55,20 @@ __attribute__((format(printf, 1, 2))) void Line(const char* format, ...) {
 }
 
 // The spikes found: written by the audio threads, printed by the report's own (the SD card is slow).
-enum Stage { kDecoder, kRing, kGame, kOutput, kStages };
+enum Stage { kDecoder, kRing, kGame, kOutput, kVoiceIn, kVoiceOut, kStages, kVoiceInfo = kStages, kVoiceBefore };
 struct Event {
   std::atomic<uint32_t> ready{0};
   uint32_t stage, id, channel, block, ms;
   uint32_t words[8];
 };
-constexpr uint32_t kEvents = 24;  // printed at most, a report
+constexpr uint32_t kEvents = 80;  // printed at most, a report
 Event g_events[kEvents];
 std::atomic<uint32_t> g_event_next{0};
 std::atomic<uint32_t> g_found[kStages], g_looked[kStages];
 std::atomic<uint32_t> g_loops{0}, g_loops_mended{0};
 
 void Found(Stage stage, uint32_t id, uint32_t channel, uint32_t block, const void* words) {
-  g_found[stage].fetch_add(1, std::memory_order_relaxed);
+  if (stage < kStages) g_found[stage].fetch_add(1, std::memory_order_relaxed);
   const uint32_t n = g_event_next.fetch_add(1, std::memory_order_relaxed);
   if (n >= kEvents) return;
   Event& e = g_events[n];
@@ -88,13 +88,13 @@ void ReportSpikes() {
     l[i] = g_looked[i].exchange(0);
     total += f[i];
   }
-  Line("  %sspikes: decoder %u of %u, changed in memory %u of %u, game %u of %u, output %u of %u", total ? "* " : "",
-       f[0], l[0], f[1], l[1], f[2], l[2], f[3], l[3]);
+  Line("  %sspikes: decoder %u of %u, changed in memory %u of %u, game %u of %u, output %u of %u, voices in %u out %u of %u", total ? "* " : "",
+       f[0], l[0], f[1], l[1], f[2], l[2], f[3], l[3], f[4], f[5], l[5]);
   const uint32_t loops = g_loops.exchange(0), mended = g_loops_mended.exchange(0);
   Line("  loops: %u turned, %u of them would have clicked", loops, mended);
   for (Event& e : g_events) {
     if (!e.ready.load(std::memory_order_acquire)) continue;
-    Line("    %c at %u.%03u id %u ch %u block %u: %08X %08X %08X %08X %08X %08X %08X %08X", "DRGO"[e.stage],
+    Line("    %c at %u.%03u id %u ch %u block %u: %08X %08X %08X %08X %08X %08X %08X %08X", "DRGOivIB"[e.stage],
          e.ms / 1000, e.ms % 1000, e.id, e.channel, e.block, e.words[0], e.words[1], e.words[2], e.words[3],
          e.words[4], e.words[5], e.words[6], e.words[7]);
     e.ready.store(0, std::memory_order_relaxed);
@@ -267,6 +267,63 @@ void AudioDiagGameFrame(const float* frame) {
       if (SpikeAtStart(x + b, x + 16 + b)) Found(kGame, 0, c, b, x + 16 + b);
     std::memcpy(g_game_tail[c], x + 256, sizeof(g_game_tail[c]));
   }
+}
+
+namespace {
+struct VoiceTail {
+  uint32_t voice, source, frames, calls;
+  float in[2][16], out[2][16];
+  uint8_t last[32];
+};
+VoiceTail g_voices[512];  // the mixer's thread only
+}  // namespace
+
+void AudioDiagResampled(const AudioDiagVoice& v) {
+  if (v.channels < 1 || v.channels > 2 || v.frames_in < 24 || v.frames_out < 24) return;
+  g_looked[kVoiceOut].fetch_add(1, std::memory_order_relaxed);
+  VoiceTail& t = g_voices[(v.voice >> 4) * 2654435761u >> 23];
+  if (t.voice != v.voice) {
+    t = {};
+    t.voice = v.voice;
+  }
+  const auto in = [&](uint32_t frame, uint32_t c) {
+    const uint8_t* p = v.in + (frame * v.channels + c) * 2;
+    return float(int16_t(p[0] << 8 | p[1])) / 32768.0f;
+  };
+  const auto out = [&](uint32_t frame, uint32_t c) {
+    uint32_t bits;
+    std::memcpy(&bits, v.out + (frame * v.channels + c) * 4, 4);
+    bits = __builtin_bswap32(bits);
+    float x;
+    std::memcpy(&x, &bits, 4);
+    return x;
+  };
+  bool told = false;
+  for (uint32_t c = 0; c < v.channels; ++c) {
+    float xi[24], xo[24];
+    for (uint32_t i = 0; i < 24; ++i) {
+      xi[i] = in(i, c);
+      xo[i] = out(i, c);
+    }
+    const bool bad_in = SpikeAtStart(t.in[c], xi), bad_out = SpikeAtStart(t.out[c], xo);
+    if (bad_in) Found(kVoiceIn, v.voice, c, t.calls, xi);
+    if (bad_out) Found(kVoiceOut, v.voice, c, t.calls, xo);
+    if ((bad_in || bad_out) && !told) {
+      told = true;
+      const uint32_t info[8] = {v.source, v.frames_in << 16 | v.frames_out, v.ratio, v.phase,
+                                uint32_t(v.index), t.source, t.frames, v.channels};
+      Found(kVoiceInfo, v.voice, c, t.calls, info);
+      Found(kVoiceBefore, v.voice, c, t.calls, t.last);
+    }
+    for (uint32_t i = 0; i < 16; ++i) {
+      t.in[c][i] = in(v.frames_in - 16 + i, c);
+      t.out[c][i] = out(v.frames_out - 16 + i, c);
+    }
+  }
+  std::memcpy(t.last, v.in + v.frames_in * v.channels * 2 - sizeof(t.last), sizeof(t.last));
+  t.source = v.source;
+  t.frames = v.frames_in;
+  ++t.calls;
 }
 
 void AudioDiagOutput(const float* stereo, size_t n) {

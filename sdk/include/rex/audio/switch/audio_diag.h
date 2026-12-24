@@ -26,6 +26,15 @@ void AudioDiagRingWritten(uint32_t context, const uint8_t* ring, uint32_t capaci
 void AudioDiagRingCheck(uint32_t context, const uint8_t* ring, uint32_t capacity, uint32_t read, uint32_t write);
 void AudioDiagRingForget(uint32_t context);
 void AudioDiagGameFrame(const float* big_endian_5_1);
+// One voice of the game's mixer through its resampler: the 16-bit chunk it was given and what came out of it.
+struct AudioDiagVoice {
+  uint32_t voice, source, frames_in, frames_out, channels;
+  uint32_t ratio, phase;  // floats, as bits, before the call
+  int32_t index;
+  const uint8_t* in;      // big-endian 16-bit, interleaved
+  const uint8_t* out;     // big-endian floats, interleaved
+};
+void AudioDiagResampled(const AudioDiagVoice& voice);
 void AudioDiagOutput(const float* stereo, size_t n);
 }  // namespace rex::audio::nx
 #endif

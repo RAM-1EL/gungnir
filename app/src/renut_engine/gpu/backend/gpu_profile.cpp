@@ -23,7 +23,12 @@
 #include "renut_engine/gpu/fnxf_xiii_renut_tuning.h"     // NextToExecutable
 #include "renut_engine/gpu/nx_shaders/shader_store.h"  // the dumped shaders' GLSL
 
-REXCVAR_DEFINE_DOUBLE(renut_gpu_profile, 0.0, "Nuts&Bolts/Debug",
+#if defined(REX_AUDIO_DIAG)
+constexpr double kGpuProfileDefault = 10.0;  // the audio test build measures by itself
+#else
+constexpr double kGpuProfileDefault = 0.0;
+#endif
+REXCVAR_DEFINE_DOUBLE(renut_gpu_profile, kGpuProfileDefault, "Nuts&Bolts/Debug",
                       "Every this many seconds, log the GPU's time per frame by kind of work "
                       "(draws per target, resolves, mip levels, present). 0 = off.");
 // fnxf_xiii (package 28b): the passes split by pixel shader (render/draw.cpp, ShaderProfileLabel), more lines.

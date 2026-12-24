@@ -57,4 +57,43 @@ extern "C" REX_FUNC(sub_829C7178) {
   fnxf_xiii::native_audio::FilterInterleaved(ctx, base);
 }
 
+#if defined(REX_AUDIO_DIAG)
+#include <rex/audio/switch/audio_diag.h>
+
+#include <cstring>
+
+// Audio test build: the mixer's resampler (r3 the object, r5 the chunk in, r7 the chunk out), watched.
+REX_EXTERN(__imp__sub_829B1850);
+extern "C" REX_FUNC(sub_829B1850) {
+  // The physical views fold onto one on the Switch 2 (REX_PHYS_HOST_OFFSET in the generated code).
+  const auto at = [base](uint32_t address) {
+    const uint32_t view = address >> 29;
+    return base + address - (view == 6 ? 0x20000000ll : view == 7 ? 0x40000000ll - 0x1000 : 0ll);
+  };
+  const auto u32 = [&at](uint32_t address) {
+    uint32_t v;
+    std::memcpy(&v, at(address), 4);
+    return __builtin_bswap32(v);
+  };
+  const uint32_t self = ctx.r3.u32, in = ctx.r5.u32, out = ctx.r7.u32;
+  rex::audio::nx::AudioDiagVoice v{};
+  v.voice = self;
+  v.source = u32(in);
+  v.ratio = u32(self + 56);
+  v.phase = u32(self + 52);
+  v.channels = u32(self + 72);
+  const bool pcm16 = u32(self + 60) == 1 && u32(in + 4) == 1 && v.channels;
+  if (pcm16) {
+    v.index = int32_t(u32(self + 76));
+    v.frames_in = u32(self + 64) / v.channels;
+    v.frames_out = u32(self + 68) / v.channels;
+  }
+  __imp__sub_829B1850(ctx, base);
+  if (!pcm16) return;
+  v.in = at(v.source);
+  v.out = at(u32(out));
+  rex::audio::nx::AudioDiagResampled(v);
+}
+#endif
+
 #endif  // __aarch64__
