@@ -7,7 +7,6 @@
  */
 
 #include <rex/audio/xma/decoder.h>
-#include <rex/audio/switch/voice_restart.h>
 #include <rex/audio/switch/switch_audio_system.h>
 #include <rex/platform.h>
 
@@ -128,7 +127,6 @@ SwitchAudioDriver::~SwitchAudioDriver() {
 void SwitchAudioDriver::SubmitFrame(uint32_t frame_ptr) {
   // Runs inside the guest callback while it holds the global critical region:
   // copy and return, never block on the device.
-  g_mixer_frames.fetch_add(1, std::memory_order_relaxed);
   const auto input_frame = memory_->TranslateVirtual<float*>(frame_ptr);
   float* output_frame;
   {
