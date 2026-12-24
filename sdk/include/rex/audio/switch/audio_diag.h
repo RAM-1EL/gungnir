@@ -1,5 +1,7 @@
 // Switch 2 port: a diagnostic build's audio report (-DFF13_AUDIO_DIAG=ON): log/audio.txt gets a line every 10 s. Nothing
-// to do while playing, no sound is recorded. Nothing is built in without the option.
+// to do while playing. The game's sound (nothing else, no microphone) is recorded beside it for the first 6 minutes:
+// sound_game.wav, the 5.1 mix; sound_voices.wav, the voices before volume, filters and reverb; sounds.txt, each sound
+// started. Nothing is built in without the option.
 #pragma once
 
 #if defined(REX_AUDIO_DIAG)
@@ -25,6 +27,12 @@ void AudioDiagLoop(float largest_change);  // a loop turned: what splicing it pr
 void AudioDiagRingWritten(uint32_t context, const uint8_t* ring, uint32_t capacity, uint32_t offset, uint32_t bytes);
 void AudioDiagRingCheck(uint32_t context, const uint8_t* ring, uint32_t capacity, uint32_t read, uint32_t write);
 void AudioDiagRingForget(uint32_t context);
+// The first packet a context decodes of a new sound: enough to find it in the game's files.
+struct AudioDiagSound {
+  uint32_t context, address, bytes, offset, stereo, rate, loops, loop_start, loop_end;
+  const uint8_t* packet;
+};
+void AudioDiagSoundStarts(const AudioDiagSound& sound);
 void AudioDiagGameFrame(const float* big_endian_5_1);
 // One voice of the game's mixer through its resampler: the 16-bit chunk it was given and what came out of it.
 struct AudioDiagVoice {

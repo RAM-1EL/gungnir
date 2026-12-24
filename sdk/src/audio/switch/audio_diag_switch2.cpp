@@ -12,6 +12,8 @@
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
+#include <memory>
+#include <mutex>
 
 extern "C" const char* RexSwitchLogDir(void);
 
@@ -118,13 +120,114 @@ void Report() {
   ReportSpikes();
 }
 
+// A WAV file written by the report's thread from what the audio threads leave in memory. Closed now and then: what is
+// on the card is whole even when the game is closed from the HOME menu.
+class Recording {
+ public:
+  void Open(const char* name, uint32_t channels, uint32_t rate) {
+    std::snprintf(path_, sizeof(path_), "%s%s", RexSwitchLogDir(), name);
+    channels_ = channels;
+    rate_ = rate;
+    limit_ = uint64_t(rate) * 360 * channels;
+    ring_ = std::make_unique<int16_t[]>(kSize);
+    if (FILE* f = std::fopen(path_, "wb")) {
+      Header(f);
+      std::fclose(f);
+      on_.store(true, std::memory_order_release);
+    }
+  }
+  bool On() const { return on_.load(std::memory_order_acquire); }
+  uint32_t Ms() const { return uint32_t(in_.load(std::memory_order_relaxed) / channels_ * 1000 / rate_); }
+  void Push(const int16_t* x, uint32_t n) {
+    const uint64_t in = in_.load(std::memory_order_relaxed);
+    if (in + n > limit_) return;
+    if (in + n - out_.load(std::memory_order_acquire) > kSize) {
+      lost_.fetch_add(1, std::memory_order_relaxed);
+      return;
+    }
+    for (uint32_t i = 0; i < n; ++i) ring_[(in + i) % kSize] = x[i];
+    in_.store(in + n, std::memory_order_release);
+  }
+  void Write() {
+    if (!On()) return;
+    const uint64_t in = in_.load(std::memory_order_acquire);
+    uint64_t out = out_.load(std::memory_order_relaxed);
+    if (in == out) return;
+    FILE* f = std::fopen(path_, "r+b");
+    bool ok = f && std::fseek(f, long(44 + out * 2), SEEK_SET) == 0;
+    while (ok && out < in) {
+      const size_t n = size_t(std::min<uint64_t>(in - out, kSize - out % kSize));
+      ok = std::fwrite(ring_.get() + out % kSize, 2, n, f) == n;
+      out += n;
+    }
+    out_.store(out, std::memory_order_release);
+    if (ok) Header(f);
+    if (f) ok = std::fclose(f) == 0 && ok;
+    if (!ok) {
+      on_.store(false);
+      Line("  recording stopped: %s could not be written", path_);
+    }
+  }
+  uint32_t Lost() { return lost_.exchange(0); }
+
+ private:
+  static constexpr uint64_t kSize = 4 << 20;  // samples
+  void Header(FILE* f) {
+    const uint32_t bytes = uint32_t(out_.load(std::memory_order_relaxed) * 2);
+    const uint32_t w[11] = {0x46464952, 36 + bytes, 0x45564157, 0x20746D66, 16, 1 | channels_ << 16, rate_,
+                            rate_ * channels_ * 2, channels_ * 2 | 16 << 16, 0x61746164, bytes};
+    std::fseek(f, 0, SEEK_SET);
+    std::fwrite(w, 4, 11, f);
+  }
+  char path_[FS_MAX_PATH] = {};
+  std::unique_ptr<int16_t[]> ring_;
+  uint32_t channels_ = 1, rate_ = 48000;
+  uint64_t limit_ = 0;
+  std::atomic<uint64_t> in_{0}, out_{0};
+  std::atomic<uint32_t> lost_{0};
+  std::atomic<bool> on_{false};
+};
+Recording g_rec_game, g_rec_voices;
+int16_t Half(float x) { return int16_t(std::clamp(std::isfinite(x) ? x * 16384.0f : 0.0f, -32767.0f, 32767.0f)); }
+
+std::mutex g_sounds_mutex;
+char g_sounds[32768];
+size_t g_sounds_size = 0;
+bool g_sound_new[320];
+
+void WriteRecordings() {
+  g_rec_game.Write();
+  g_rec_voices.Write();
+  static char text[sizeof(g_sounds)];
+  size_t n;
+  {
+    std::lock_guard<std::mutex> lock(g_sounds_mutex);
+    n = g_sounds_size;
+    std::memcpy(text, g_sounds, n);
+    g_sounds_size = 0;
+  }
+  char path[FS_MAX_PATH];
+  std::snprintf(path, sizeof(path), "%ssounds.txt", RexSwitchLogDir());
+  static bool begun = false;
+  if (!n && begun) return;
+  if (FILE* f = std::fopen(path, begun ? "ab" : "wb")) {
+    std::fwrite(text, 1, n, f);
+    std::fclose(f);
+    begun = true;
+  }
+}
+
 void Main(void*) {
   for (int ticks = 0; g_run.load();) {
     svcSleepThread(100'000'000);
+    if (ticks % 10 == 9) WriteRecordings();
     if (++ticks < 100) continue;
     ticks = 0;
     Report();
+    if (const uint32_t a = g_rec_game.Lost(), b = g_rec_voices.Lost(); a || b)
+      Line("  recording: %u and %u pieces lost", a, b);
   }
+  WriteRecordings();
   Report();
 }
 }  // namespace
@@ -134,6 +237,8 @@ void AudioDiagStart(bool protect) {
   g_start = armGetSystemTick();
   Line("==== Gungnir audio test build, protection %s, a line every 10 s, * where something was wrong",
        protect ? "on" : "off");
+  g_rec_game.Open("sound_game.wav", 6, 48000);
+  g_rec_voices.Open("sound_voices.wav", 1, 44100);
   g_run = true;
   g_thread_ok = R_SUCCEEDED(threadCreate(&g_thread, Main, nullptr, nullptr, 0x8000, 0x3B, -2));
   if (g_thread_ok && R_FAILED(threadStart(&g_thread))) {
@@ -249,10 +354,40 @@ void AudioDiagRingCheck(uint32_t context, const uint8_t* ring, uint32_t capacity
 void AudioDiagRingForget(uint32_t context) {
   if (context >= kContexts) return;
   g_rings[context].written = 0;
+  g_sound_new[context] = true;
   std::memset(g_decoded_tail[context], 0, sizeof(g_decoded_tail[context]));
 }
 
+void AudioDiagSoundStarts(const AudioDiagSound& s) {
+  if (s.context >= kContexts || !g_sound_new[s.context]) return;
+  g_sound_new[s.context] = false;
+  if (!g_rec_game.On()) return;
+  char line[256];
+  int n = std::snprintf(line, sizeof(line), "%u %u ctx %u at %08X+%u bytes %u ch %u rate %u loop %u %u-%u ", g_rec_game.Ms(),
+                        g_rec_voices.Ms(), s.context, s.address, s.offset, s.bytes, s.stereo + 1, s.rate, s.loops,
+                        s.loop_start, s.loop_end);
+  for (int i = 0; i < 48; ++i) n += std::snprintf(line + n, sizeof(line) - n, "%02X", s.packet[i]);
+  line[n++] = '\n';
+  std::lock_guard<std::mutex> lock(g_sounds_mutex);
+  if (g_sounds_size + n > sizeof(g_sounds)) return;
+  std::memcpy(g_sounds + g_sounds_size, line, n);
+  g_sounds_size += n;
+}
+
 void AudioDiagGameFrame(const float* frame) {
+  if (g_rec_game.On()) {
+    int16_t mix[256 * 6];
+    for (uint32_t c = 0; c < 6; ++c)
+      for (uint32_t i = 0; i < 256; ++i) {
+        uint32_t bits;
+        std::memcpy(&bits, frame + c * 256 + i, 4);
+        bits = __builtin_bswap32(bits);
+        float x;
+        std::memcpy(&x, &bits, 4);
+        mix[i * 6 + c] = Half(x);
+      }
+    g_rec_game.Push(mix, 256 * 6);
+  }
   g_looked[kGame].fetch_add(1, std::memory_order_relaxed);
   for (uint32_t c = 0; c < 6; ++c) {
     float x[16 + 256];
@@ -298,6 +433,25 @@ void AudioDiagResampled(const AudioDiagVoice& v) {
     std::memcpy(&x, &bits, 4);
     return x;
   };
+  if (g_rec_voices.On()) {
+    // Every voice of one mixer pass summed: a voice seen again begins the next pass.
+    static std::mutex mutex;
+    static float sum[512];
+    static uint32_t seen[512], count = 0, longest = 0;
+    std::lock_guard<std::mutex> lock(mutex);
+    if (std::find(seen, seen + count, v.voice) != seen + count || count == 512) {
+      int16_t x[512];
+      for (uint32_t i = 0; i < longest; ++i) x[i] = Half(sum[i] * 0.5f);
+      g_rec_voices.Push(x, longest);
+      std::memset(sum, 0, sizeof(sum));
+      count = longest = 0;
+    }
+    seen[count++] = v.voice;
+    const uint32_t n = std::min(v.frames_out, 512u);
+    longest = std::max(longest, n);
+    for (uint32_t i = 0; i < n; ++i)
+      for (uint32_t c = 0; c < v.channels; ++c) sum[i] += out(i, c) / v.channels;
+  }
   bool told = false;
   for (uint32_t c = 0; c < v.channels; ++c) {
     float xi[24], xo[24];

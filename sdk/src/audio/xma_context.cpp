@@ -1088,6 +1088,10 @@ void XmaContext::Decode(XMA_CONTEXT_DATA* data) {
     SpliceLoop(reinterpret_cast<float* const*>(av_frame_->data), data->is_stereo ? 2 : 1, is_loop_end_frame,
                (data->loop_subframe_end + 1) * 128, std::min<uint32_t>(data->loop_subframe_skip * 128, kSamplesPerFrame));
 #if defined(REX_AUDIO_DIAG)
+    nx::AudioDiagSoundStarts({id(), uint32_t(data->current_buffer ? data->input_buffer_1_ptr : data->input_buffer_0_ptr),
+                              current_input_size, uint32_t(data->input_buffer_read_offset), uint32_t(data->is_stereo),
+                              GetSampleRate(data->sample_rate), uint32_t(data->loop_count), uint32_t(data->loop_start),
+                              uint32_t(data->loop_end), packet});
     nx::AudioDiagDecoded(id(), reinterpret_cast<const float* const*>(&av_frame_->data), data->is_stereo ? 2 : 1);
 #endif
     ConvertFrame(reinterpret_cast<const uint8_t**>(&av_frame_->data), bool(data->is_stereo),
