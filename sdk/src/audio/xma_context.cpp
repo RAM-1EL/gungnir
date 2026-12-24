@@ -542,6 +542,8 @@ void XmaContext::ResetDecoderState() {
   current_frame_remaining_subframes_ = 0;
   loop_frame_output_limit_ = 0;
   loop_start_skip_pending_ = false;
+  loop_cut_ = 0;
+  loop_tail_pos_ = kDecoderDelay;
 }
 
 void XmaContext::Disable() {
@@ -1083,6 +1085,8 @@ void XmaContext::Decode(XMA_CONTEXT_DATA* data) {
     if (!data->is_stereo) {
       std::memset(raw_frame_.data() + kBytesPerFrameChannel, 0, raw_frame_.size() - kBytesPerFrameChannel);
     }
+    SpliceLoop(reinterpret_cast<float* const*>(av_frame_->data), data->is_stereo ? 2 : 1, is_loop_end_frame,
+               (data->loop_subframe_end + 1) * 128, std::min<uint32_t>(data->loop_subframe_skip * 128, kSamplesPerFrame));
 #if defined(REX_AUDIO_DIAG)
     nx::AudioDiagDecoded(id(), reinterpret_cast<const float* const*>(&av_frame_->data), data->is_stereo ? 2 : 1);
 #endif
@@ -1124,6 +1128,53 @@ void XmaContext::Decode(XMA_CONTEXT_DATA* data) {
   }
 
   AdvanceInputPacket(data, next_packet_index);
+}
+
+// The console's decoder is 192 samples ahead of FFmpeg's: its frame is FFmpeg's samples 192 to 703. Only its first
+// 128 samples depend on the frame before, so the game gives a loop start inside a frame with no frame to warm up on.
+// Cut at the same places, FFmpeg's output jumps 192 samples too early and plays up to 192 samples mixed with the end
+// of the loop: a click at each turn. The whole stream stays 192 samples late (the game counts its blocks), so the
+// first 192 samples after the jump are the ones that followed the loop's end: the rest of its frame, then the
+// start of the next output, which FFmpeg had already finished before the jump.
+void XmaContext::SpliceLoop(float* const* planes, uint32_t channels, bool is_loop_end,
+                            uint32_t loop_end_samples, uint32_t loop_start_samples) {
+  uint32_t start = 0;
+  if (loop_start_skip_pending_) {
+    start = loop_start_samples;
+    if (loop_cut_) {
+      const uint32_t rest = std::min(kSamplesPerFrame - loop_cut_, kDecoderDelay);
+      for (uint32_t c = 0; c < channels; ++c) {
+        std::copy_n(loop_end_frame_[c] + loop_cut_, rest, loop_tail_[c]);
+        std::copy_n(planes[c], kDecoderDelay - rest, loop_tail_[c] + rest);
+      }
+      loop_tail_pos_ = 0;
+      loop_cut_ = 0;
+    }
+  }
+  if (is_loop_end) {
+    for (uint32_t c = 0; c < channels; ++c) {
+      std::copy_n(planes[c], kSamplesPerFrame, loop_end_frame_[c]);
+    }
+    loop_cut_ = loop_end_samples;
+  }
+  if (loop_tail_pos_ < kDecoderDelay && start < kSamplesPerFrame) {
+    const uint32_t n = std::min(kDecoderDelay - loop_tail_pos_, kSamplesPerFrame - start);
+#if defined(REX_AUDIO_DIAG)
+    if (!loop_tail_pos_) {
+      float change = 0;
+      for (uint32_t c = 0; c < channels; ++c) {
+        for (uint32_t i = 0; i < n; ++i) {
+          change = std::max(change, std::abs(loop_tail_[c][i] - planes[c][start + i]));
+        }
+      }
+      nx::AudioDiagLoop(change);
+    }
+#endif
+    for (uint32_t c = 0; c < channels; ++c) {
+      std::copy_n(loop_tail_[c] + loop_tail_pos_, n, planes[c] + start);
+    }
+    loop_tail_pos_ += n;
+  }
 }
 
 void XmaContext::ConvertFrame(const uint8_t** samples, bool is_two_channel,

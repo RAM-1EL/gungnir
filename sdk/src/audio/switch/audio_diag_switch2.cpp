@@ -65,6 +65,7 @@ constexpr uint32_t kEvents = 24;  // printed at most, a report
 Event g_events[kEvents];
 std::atomic<uint32_t> g_event_next{0};
 std::atomic<uint32_t> g_found[kStages], g_looked[kStages];
+std::atomic<uint32_t> g_loops{0}, g_loops_mended{0};
 
 void Found(Stage stage, uint32_t id, uint32_t channel, uint32_t block, const void* words) {
   g_found[stage].fetch_add(1, std::memory_order_relaxed);
@@ -89,6 +90,8 @@ void ReportSpikes() {
   }
   Line("  %sspikes: decoder %u of %u, changed in memory %u of %u, game %u of %u, output %u of %u", total ? "* " : "",
        f[0], l[0], f[1], l[1], f[2], l[2], f[3], l[3]);
+  const uint32_t loops = g_loops.exchange(0), mended = g_loops_mended.exchange(0);
+  Line("  loops: %u turned, %u of them would have clicked", loops, mended);
   for (Event& e : g_events) {
     if (!e.ready.load(std::memory_order_acquire)) continue;
     Line("    %c at %u.%03u id %u ch %u block %u: %08X %08X %08X %08X %08X %08X %08X %08X", "DRGO"[e.stage],
@@ -204,6 +207,11 @@ void AudioDiagDecoded(uint32_t context, const float* const* planes, uint32_t cha
     if (SpikeAtStart(g_decoded_tail[context][c], planes[c])) Found(kDecoder, context, c, 0, planes[c]);
     std::memcpy(g_decoded_tail[context][c], planes[c] + 512 - 16, sizeof(g_decoded_tail[context][c]));
   }
+}
+
+void AudioDiagLoop(float largest_change) {
+  g_loops.fetch_add(1, std::memory_order_relaxed);
+  if (largest_change > 0.05f) g_loops_mended.fetch_add(1, std::memory_order_relaxed);
 }
 
 void AudioDiagRingWritten(uint32_t context, const uint8_t* ring, uint32_t capacity, uint32_t offset, uint32_t bytes) {

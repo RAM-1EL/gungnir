@@ -21,6 +21,7 @@ void AudioDiagDry();                 // the device had played every buffer
 // D the XMA decoder's own output; R its blocks in the game's memory, found changed after they were written there;
 // G the 256-sample frames the game's mixer hands over; O the mix as it goes to the device.
 void AudioDiagDecoded(uint32_t context, const float* const* planes, uint32_t channels);  // 512 samples a channel
+void AudioDiagLoop(float largest_change);  // a loop turned: what splicing it properly changed, at most
 void AudioDiagRingWritten(uint32_t context, const uint8_t* ring, uint32_t capacity, uint32_t offset, uint32_t bytes);
 void AudioDiagRingCheck(uint32_t context, const uint8_t* ring, uint32_t capacity, uint32_t read, uint32_t write);
 void AudioDiagRingForget(uint32_t context);

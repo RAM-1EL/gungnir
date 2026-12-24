@@ -316,6 +316,15 @@ class XmaContext {
   uint8_t loop_frame_output_limit_ = 0;
   bool loop_start_skip_pending_ = false;
 
+  // The seam of a loop (SpliceLoop).
+  static constexpr uint32_t kDecoderDelay = 192;
+  void SpliceLoop(float* const* planes, uint32_t channels, bool is_loop_end, uint32_t loop_end_samples,
+                  uint32_t loop_start_samples);
+  float loop_end_frame_[2][512];
+  float loop_tail_[2][kDecoderDelay];
+  uint32_t loop_cut_ = 0;                     // samples played of loop_end_frame_, 0: none kept
+  uint32_t loop_tail_pos_ = kDecoderDelay;    // next sample of loop_tail_ to play
+
 };
 
 }  // namespace rex::audio
