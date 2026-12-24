@@ -22,6 +22,7 @@ void AudioDiagDry();                 // the device had played every buffer
 // G the 256-sample frames the game's mixer hands over; O the mix as it goes to the device.
 void AudioDiagDecoded(uint32_t context, const float* const* planes, uint32_t channels);  // 512 samples a channel
 void AudioDiagLoop(float largest_change);  // a loop turned: what splicing it properly changed, at most
+void AudioDiagRestart(float largest);  // a voice restarted with that much of its last sound left: cleared
 void AudioDiagRingWritten(uint32_t context, const uint8_t* ring, uint32_t capacity, uint32_t offset, uint32_t bytes);
 void AudioDiagRingCheck(uint32_t context, const uint8_t* ring, uint32_t capacity, uint32_t read, uint32_t write);
 void AudioDiagRingForget(uint32_t context);
@@ -31,6 +32,7 @@ struct AudioDiagVoice {
   uint32_t voice, source, frames_in, frames_out, channels;
   uint32_t ratio, phase;  // floats, as bits, before the call
   int32_t index;
+  bool rested;            // left out of some frames just before
   const uint8_t* in;      // big-endian 16-bit, interleaved
   const uint8_t* out;     // big-endian floats, interleaved
 };

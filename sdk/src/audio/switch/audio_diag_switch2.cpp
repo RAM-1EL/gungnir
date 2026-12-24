@@ -65,7 +65,7 @@ constexpr uint32_t kEvents = 80;  // printed at most, a report
 Event g_events[kEvents];
 std::atomic<uint32_t> g_event_next{0};
 std::atomic<uint32_t> g_found[kStages], g_looked[kStages];
-std::atomic<uint32_t> g_loops{0}, g_loops_mended{0};
+std::atomic<uint32_t> g_loops{0}, g_loops_mended{0}, g_restarts{0}, g_restarts_loud{0}, g_restart_max{0};
 
 void Found(Stage stage, uint32_t id, uint32_t channel, uint32_t block, const void* words) {
   if (stage < kStages) g_found[stage].fetch_add(1, std::memory_order_relaxed);
@@ -92,6 +92,8 @@ void ReportSpikes() {
        f[0], l[0], f[1], l[1], f[2], l[2], f[3], l[3], f[4], f[5], l[5]);
   const uint32_t loops = g_loops.exchange(0), mended = g_loops_mended.exchange(0);
   Line("  loops: %u turned, %u of them would have clicked", loops, mended);
+  const uint32_t restarts = g_restarts.exchange(0), loud = g_restarts_loud.exchange(0), most = g_restart_max.exchange(0);
+  Line("  voices restarted with an old sound's end: %u, %u of them loud (largest %.2f)", restarts, loud, most / 1e4);
   for (Event& e : g_events) {
     if (!e.ready.load(std::memory_order_acquire)) continue;
     Line("    %c at %u.%03u id %u ch %u block %u: %08X %08X %08X %08X %08X %08X %08X %08X", "DRGOivIB"[e.stage],
@@ -214,6 +216,12 @@ void AudioDiagLoop(float largest_change) {
   if (largest_change > 0.05f) g_loops_mended.fetch_add(1, std::memory_order_relaxed);
 }
 
+void AudioDiagRestart(float largest) {
+  g_restarts.fetch_add(1, std::memory_order_relaxed);
+  if (largest > 0.05f) g_restarts_loud.fetch_add(1, std::memory_order_relaxed);
+  Max(g_restart_max, E4(largest));
+}
+
 void AudioDiagRingWritten(uint32_t context, const uint8_t* ring, uint32_t capacity, uint32_t offset, uint32_t bytes) {
   if (context >= kContexts || !capacity || capacity > kBlocks * kBlock) return;
   RingCopy& r = g_rings[context];
@@ -282,7 +290,7 @@ void AudioDiagResampled(const AudioDiagVoice& v) {
   if (v.channels < 1 || v.channels > 2 || v.frames_in < 24 || v.frames_out < 24) return;
   g_looked[kVoiceOut].fetch_add(1, std::memory_order_relaxed);
   VoiceTail& t = g_voices[(v.voice >> 4) * 2654435761u >> 23];
-  if (t.voice != v.voice) {
+  if (t.voice != v.voice || v.rested) {  // rested: what it played last is long gone
     t = {};
     t.voice = v.voice;
   }

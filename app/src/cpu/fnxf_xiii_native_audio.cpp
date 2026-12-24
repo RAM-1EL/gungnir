@@ -57,13 +57,17 @@ extern "C" REX_FUNC(sub_829C7178) {
   fnxf_xiii::native_audio::FilterInterleaved(ctx, base);
 }
 
-#if defined(REX_AUDIO_DIAG)
+#if defined(__SWITCH2__) || defined(REX_AUDIO_DIAG)
 #include <rex/audio/switch/audio_diag.h>
+#include <rex/audio/switch/voice_restart.h>
 
 #include <cstring>
 
-// Audio test build: the mixer's resampler (r3 the object, r5 the chunk in, r7 the chunk out), watched.
+// The mixer's resampler (r3 the object, r5 the chunk in, r7 the chunk out). The mixer clears what it kept of the last
+// sound (sub_829B1658) when a voice is given silence, but not when the voice was simply left out of some frames: its
+// next sound then starts with a click. Cleared here in that case, with the game's own function.
 REX_EXTERN(__imp__sub_829B1850);
+REX_EXTERN(sub_829B1658);
 extern "C" REX_FUNC(sub_829B1850) {
   // The physical views fold onto one on the Switch 2 (REX_PHYS_HOST_OFFSET in the generated code).
   const auto at = [base](uint32_t address) {
@@ -75,24 +79,55 @@ extern "C" REX_FUNC(sub_829B1850) {
     std::memcpy(&v, at(address), 4);
     return __builtin_bswap32(v);
   };
-  const uint32_t self = ctx.r3.u32, in = ctx.r5.u32, out = ctx.r7.u32;
+  const uint32_t self = ctx.r3.u32, in = ctx.r5.u32;
+  const uint32_t channels = u32(self + 72);
+  const bool pcm16 = u32(self + 60) == 1 && u32(in + 4) == 1 && channels;
+
+  static rex::audio::nx::VoiceClock clock;
+  const bool rested = clock.Rested(self, rex::audio::nx::g_mixer_frames.load(std::memory_order_relaxed));
+  if (rested && pcm16 && channels <= 2 && u32(self + 48) && u32(self + 64) >= 4 * channels) {
+    float history[6], first[8];
+    for (uint32_t i = 0; i < 3 * channels; ++i) {
+      const uint32_t bits = u32(u32(self + 48) + i * 4);
+      std::memcpy(&history[i], &bits, 4);
+    }
+    const uint8_t* samples = at(u32(in));
+    for (uint32_t i = 0; i < 4 * channels; ++i)
+      first[i] = float(int16_t(samples[i * 2] << 8 | samples[i * 2 + 1])) / 32768.0f;
+    if (rex::audio::nx::StaleHistory(history, 3 * channels, first, 4 * channels)) {
+#if defined(REX_AUDIO_DIAG)
+      float largest = 0.0f;
+      for (uint32_t i = 0; i < 3 * channels; ++i) largest = std::max(largest, std::fabs(history[i]));
+      rex::audio::nx::AudioDiagRestart(largest);
+#endif
+      const PPCContext saved = ctx;
+      sub_829B1658(ctx, base);
+      ctx = saved;
+    }
+  }
+
+#if defined(REX_AUDIO_DIAG)
+  const uint32_t out = ctx.r7.u32;
   rex::audio::nx::AudioDiagVoice v{};
   v.voice = self;
   v.source = u32(in);
   v.ratio = u32(self + 56);
   v.phase = u32(self + 52);
-  v.channels = u32(self + 72);
-  const bool pcm16 = u32(self + 60) == 1 && u32(in + 4) == 1 && v.channels;
+  v.channels = channels;
   if (pcm16) {
     v.index = int32_t(u32(self + 76));
-    v.frames_in = u32(self + 64) / v.channels;
-    v.frames_out = u32(self + 68) / v.channels;
+    v.frames_in = u32(self + 64) / channels;
+    v.frames_out = u32(self + 68) / channels;
   }
+  v.rested = rested;
+#endif
   __imp__sub_829B1850(ctx, base);
+#if defined(REX_AUDIO_DIAG)
   if (!pcm16) return;
   v.in = at(v.source);
   v.out = at(u32(out));
   rex::audio::nx::AudioDiagResampled(v);
+#endif
 }
 #endif
 
