@@ -22,14 +22,14 @@
 #   switch2/tools/make-release.sh [--no-nro]
 #     --no-nro       a zip without the NRO (the "sources only" option: shader lists, language pack, notes)
 #   Environment:
-#     VERSION        release version (default 0.1.1)
+#     VERSION        release version (default 0.1.2)
 #     APP_NAME       title in hbmenu and the zip's name (default "Gungnir")
 #     APP_AUTHOR     author in hbmenu (default "RAMIEL, recomp-nx")
 #     BUILD          build folder (default out/nx2, configured as switch2/README.md says)
 #     SKIP_BUILD=1   pack the ELF already in BUILD
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
-VERSION=${VERSION:-0.1.1}
+VERSION=${VERSION:-0.1.2}
 APP_NAME=${APP_NAME:-Gungnir}
 APP_AUTHOR=${APP_AUTHOR:-RAMIEL, recomp-nx}
 BUILD=${BUILD:-$ROOT/out/nx2}
@@ -143,7 +143,7 @@ L3 + R3 shows a performance counter. Saves: sdmc:/switch/fnxf_xiii/User/.
 Known limits: shader compiling at the first start (about 8 minutes, once); short hitches when the game meets a
 new shader variant in play; 1920x1080 in handheld mode runs at 45-50 fps; the whole game has not been played through.
 
-Updating from 0.1.0: replace switch/fnxf_xiii/fnxf_xiii.nro, nothing else. Saves, settings and compiled shaders stay.
+Updating from 0.1.0 or 0.1.1: replace switch/fnxf_xiii/fnxf_xiii.nro, nothing else. Saves, settings and compiled shaders stay.
 
 Reporting a bug: say what you were doing, where, in which mode and with which settings. After a crash, copy the
 folder sdmc:/switch/fnxf_xiii/log (rex_crash.log in it, if there is one) BEFORE starting the game
