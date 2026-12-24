@@ -69,6 +69,9 @@ template <typename T = u8*>
 inline T GuestPtr(u8* base, u32 guest_address) noexcept {
   return reinterpret_cast<T>(base + guest_address + detail::PhysicalHostOffset(guest_address));
 }
+inline const u8* GuestPtr(const u8* base, u32 guest_address) noexcept {
+  return base + guest_address + detail::PhysicalHostOffset(guest_address);
+}
 
 class Memory;
 

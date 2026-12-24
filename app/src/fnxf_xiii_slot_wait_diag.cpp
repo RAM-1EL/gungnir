@@ -64,7 +64,7 @@ uint32_t GuestThreadId() {
 }
 
 uint32_t LoadBe32(uint8_t *base, uint32_t ea) {
-  return __builtin_bswap32(*reinterpret_cast<const uint32_t *>(base + ea));
+  return __builtin_bswap32(*reinterpret_cast<const uint32_t *>(rex::memory::GuestPtr(base, ea)));
 }
 
 // fnxf_xiii (2026-10-22): while a resource has been waited on for 2 s, a thread polls its two counters (+16 progress,
@@ -256,7 +256,7 @@ void HexText(uint8_t *base, uint32_t ea, int n, char *hex, char *text) {
   if (ea < 0x40000000u || ea >= 0xA0000000u)
     return;
   for (int i = 0; i < n; ++i) {
-    const uint8_t b = base[ea + i];
+    const uint8_t b = *rex::memory::GuestPtr(base, ea + i);
     std::snprintf(hex + i * 3, 4, "%02X ", b);
     text[i] = (b >= 0x20 && b < 0x7F) ? char(b) : '.';
   }
@@ -367,7 +367,7 @@ void LogRmHead(uint8_t *base, uint32_t mgr, uint32_t res, int64_t ms, const char
     const uint32_t r = node - 60;
     char name[17] = {};
     for (int k = 0; k < 16; ++k) {
-      const uint8_t b = base[r + 32 + k];
+      const uint8_t b = *rex::memory::GuestPtr(base, r + 32 + k);
       name[k] = (b >= 0x20 && b < 0x7F) ? char(b) : (b ? '.' : 0);
       if (!b)
         break;
@@ -381,7 +381,7 @@ void LogRmHead(uint8_t *base, uint32_t mgr, uint32_t res, int64_t ms, const char
                       SpanText("sub_82A01370", g_sp_inner) + SpanText("sub_82765C40", g_sp_c40) +
                       SpanText("sub_82A00138", g_sp_e138) + SpanText("sub_82A00838", g_sp_e838) +
                       SpanText("sub_82A00CE8", g_sp_ce8);
-  DIAG_WARN("[resmgr] limit {} us, mode {:02X}, resume index {}; times:{}", limit, base[mgr + 156],
+  DIAG_WARN("[resmgr] limit {} us, mode {:02X}, resume index {}; times:{}", limit, *rex::memory::GuestPtr(base, mgr + 156),
               (LoadBe32(base, res + 132) >> 16), spans);
   DIAG_WARN("[resmgr] {} {} ms ({} updates, queue {}): head {:08X} vtable {:08X} (+108 {:08X}); next:{}; head: {}| {}",
               what, ms, g_rm_updates, LoadBe32(base, mgr + 152) & 0xFFFF, res, vt,

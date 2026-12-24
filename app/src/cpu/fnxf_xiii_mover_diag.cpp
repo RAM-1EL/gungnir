@@ -192,7 +192,7 @@ extern "C" REX_FUNC(sub_8279AB20) {
   // Once: the object's callbacks (sub_8279A0B8 calls +28 (memmove), +32 (memcpy), +36 (r4 = 0xCC)) and its vtable.
   if (!g_pointers_logged.exchange(true)) {
     const uint32_t obj = ctx.r3.u32;
-    auto rd = [&](uint32_t a) { uint32_t v; std::memcpy(&v, base + a, 4); return __builtin_bswap32(v); };
+    auto rd = [&](uint32_t a) { uint32_t v; std::memcpy(&v, rex::memory::GuestPtr(base, a), 4); return __builtin_bswap32(v); };
     REXLOG_INFO("[mover] object {:08X}: vtable {:08X}, +16 {:08X}, +28 {:08X}, +32 {:08X}, +36 {:08X}, +80 {:08X}", obj,
                 rd(obj), rd(obj + 16), rd(obj + 28), rd(obj + 32), rd(obj + 36), rd(obj + 80));
   }
@@ -236,7 +236,7 @@ extern "C" REX_FUNC(sub_82729978) {
   }
   // fnxf_xiii (2026-11-06): a large one over the caller and two copy threads (fnxf_xiii_parallel_memmove.h).
   if (REXCVAR_GET(fnxf_xiii_native_crt) &&
-      fnxf_xiii::parallel_memmove::Large(base + ctx.r3.u32, base + ctx.r4.u32, ctx.r5.u32)) {
+      fnxf_xiii::parallel_memmove::Large(rex::memory::GuestPtr(base, ctx.r3.u32), rex::memory::GuestPtr(base, ctx.r4.u32), ctx.r5.u32)) {
     fnxf_xiii::native_crt::Wrote(base, ctx.r3.u32, ctx.r5.u32);
     if (t_depth)
       t_move_ns += uint64_t(NowNs() - t0);

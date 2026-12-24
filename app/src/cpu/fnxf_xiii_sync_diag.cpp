@@ -342,7 +342,7 @@ extern "C" REX_FUNC(sub_8243E430) {
   const uint32_t lock = ctx.r3.u32;
   const uint64_t t = Timed(kLock, ctx, [&] { __imp__sub_8243E430(ctx, base); });
   if (LockRow *row = LockFor(lock)) {
-    row->handle.store(__builtin_bswap32(*reinterpret_cast<const uint32_t *>(base + lock)), std::memory_order_relaxed);
+    row->handle.store(__builtin_bswap32(*reinterpret_cast<const uint32_t *>(rex::memory::GuestPtr(base, lock))), std::memory_order_relaxed);
     row->acquire.Add(t);
     if (IsMainThread())
       row->main_acquire.Add(t);

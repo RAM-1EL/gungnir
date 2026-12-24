@@ -35,10 +35,10 @@ thread_local int t_inside = 0;
 thread_local uint32_t t_caller = 0;  // fnxf_xiii (2026-11-09): the log call's return address (who logged)
 
 uint32_t Load32(const uint8_t *base, uint32_t ea) {
-  return __builtin_bswap32(*reinterpret_cast<const uint32_t *>(base + ea));
+  return __builtin_bswap32(*reinterpret_cast<const uint32_t *>(rex::memory::GuestPtr(base, ea)));
 }
 void Store32(uint8_t *base, uint32_t ea, uint32_t v) {
-  *reinterpret_cast<uint32_t *>(base + ea) = __builtin_bswap32(v);
+  *reinterpret_cast<uint32_t *>(rex::memory::GuestPtr(base, ea)) = __builtin_bswap32(v);
 }
 }  // namespace
 
@@ -65,7 +65,7 @@ extern "C" REX_FUNC(sub_82457D70) {
   const uint32_t msg = ctx.r3.u32;
   if (!msg)
     return;
-  const char *s = reinterpret_cast<const char *>(base + msg);
+  const char *s = reinterpret_cast<const char *>(rex::memory::GuestPtr(base, msg));
   std::string text(s, strnlen(s, 1024));
   while (!text.empty() && (text.back() == '\n' || text.back() == '\r'))
     text.pop_back();

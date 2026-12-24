@@ -51,10 +51,10 @@ REX_EXTERN(__imp__sub_8272D760);
 
 namespace {
 uint32_t Load(const uint8_t *base, uint32_t ea) {
-  return __builtin_bswap32(*reinterpret_cast<const uint32_t *>(base + ea));
+  return __builtin_bswap32(*reinterpret_cast<const uint32_t *>(rex::memory::GuestPtr(base, ea)));
 }
 void Store(uint8_t *base, uint32_t ea, uint32_t v) {
-  *reinterpret_cast<uint32_t *>(base + ea) = __builtin_bswap32(v);
+  *reinterpret_cast<uint32_t *>(rex::memory::GuestPtr(base, ea)) = __builtin_bswap32(v);
 }
 }  // namespace
 
@@ -210,7 +210,7 @@ void PoolMonitor(uint8_t *base) {
       continue;
     uint32_t touched = 0;
     for (uint32_t page = 0; page < size; page += 0x10000u) {
-      const uint32_t *p = reinterpret_cast<const uint32_t *>(base + pool + page);
+      const uint32_t *p = reinterpret_cast<const uint32_t *>(rex::memory::GuestPtr(base, pool + page));
       for (int k = 0; k < 16; ++k)
         if (p[k * 1024]) {
           ++touched;

@@ -62,14 +62,12 @@ extern "C" REX_FUNC(sub_829C7178) {
 
 #include <cstring>
 
+#include <rex/system/xmemory.h>
+
 // Audio test build: the mixer's resampler (r3 the object, r5 the chunk in, r7 the chunk out), watched.
 REX_EXTERN(__imp__sub_829B1850);
 extern "C" REX_FUNC(sub_829B1850) {
-  // The physical views fold onto one on the Switch 2 (REX_PHYS_HOST_OFFSET in the generated code).
-  const auto at = [base](uint32_t address) {
-    const uint32_t view = address >> 29;
-    return base + address - (view == 6 ? 0x20000000ll : view == 7 ? 0x40000000ll - 0x1000 : 0ll);
-  };
+  const auto at = [base](uint32_t address) { return rex::memory::GuestPtr(base, address); };
   const auto u32 = [&at](uint32_t address) {
     uint32_t v;
     std::memcpy(&v, at(address), 4);

@@ -215,10 +215,10 @@ extern "C" REX_FUNC(sub_82794B68) {
   const uint32_t node = ctx.r3.u32;
   if (node) {
     row.jobs.fetch_add(1, std::memory_order_relaxed);
-    const uint32_t w8 = __builtin_bswap32(*reinterpret_cast<const uint32_t *>(base + node + 8));
-    const uint32_t w12 = __builtin_bswap32(*reinterpret_cast<const uint32_t *>(base + node + 12));
+    const uint32_t w8 = __builtin_bswap32(*reinterpret_cast<const uint32_t *>(rex::memory::GuestPtr(base, node + 8)));
+    const uint32_t w12 = __builtin_bswap32(*reinterpret_cast<const uint32_t *>(rex::memory::GuestPtr(base, node + 12)));
     // the function the thunk calls: the first word of the pair node+12 points at (guest memory above 64 KB)
-    const uint32_t fn = w12 >= 0x10000 ? __builtin_bswap32(*reinterpret_cast<const uint32_t *>(base + w12)) : 0;
+    const uint32_t fn = w12 >= 0x10000 ? __builtin_bswap32(*reinterpret_cast<const uint32_t *>(rex::memory::GuestPtr(base, w12))) : 0;
     t.job_key = uint64_t(w8) << 32 | fn;
     t.job_affine = own_list;
     t.job_start = t1;

@@ -62,11 +62,7 @@ struct SpinTimer {
 #endif
 
 inline Word& At(uint8_t* base, uint32_t ea) {
-  uint32_t off = 0;
-#if REX_PLATFORM_WIN32 || (REX_PLATFORM_MAC && REX_ARCH_ARM64)
-  if (ea >= 0xE0000000u) off = 0x1000u;
-#endif
-  return *reinterpret_cast<Word*>(base + ea + off);
+  return *reinterpret_cast<Word*>(rex::memory::GuestPtr(base, ea));
 }
 
 inline uint32_t Load(Word& w) { return __builtin_bswap32(w.load(std::memory_order_acquire)); }

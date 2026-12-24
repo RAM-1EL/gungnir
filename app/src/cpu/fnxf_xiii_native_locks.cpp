@@ -116,7 +116,7 @@ void FnxfXiiiSyncDiagBare(uint32_t lock, uint32_t handle, uint32_t lr, uint64_t 
 namespace {
 
 uint32_t MutantHandle(const uint8_t *base, uint32_t lock) {
-  return __builtin_bswap32(*reinterpret_cast<const uint32_t *>(base + lock));
+  return __builtin_bswap32(*reinterpret_cast<const uint32_t *>(rex::memory::GuestPtr(base, lock)));
 }
 
 #if defined(__SWITCH__)
@@ -139,7 +139,7 @@ bool InHelper(uint32_t a) {
   return (a >= 0x8222C6E0u && a < 0x8222C758u) || (a >= 0x8243D8C0u && a < 0x8243E4D8u);
 }
 uint32_t Load32(const uint8_t *base, uint32_t ea) {
-  return __builtin_bswap32(*reinterpret_cast<const uint32_t *>(base + ea));
+  return __builtin_bswap32(*reinterpret_cast<const uint32_t *>(rex::memory::GuestPtr(base, ea)));
 }
 bool StackAddr(uint32_t a) {
   return a >= 0x10000u && a < 0xE0000000u && (a & 3) == 0;

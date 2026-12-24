@@ -48,8 +48,8 @@ constexpr uint32_t kNext_in = 0, kAvail_in = 4, kTotal_in = 8, kNext_out = 12, k
                    kMsg = 24, kState = 28, kAdler = 48;
 constexpr uint32_t kStateMarker = 0x4E415449u;  // "NATI": the guest's state field while the stream is native
 
-uint32_t Load(uint8_t *base, uint32_t ea) { return __builtin_bswap32(*reinterpret_cast<const uint32_t *>(base + ea)); }
-void Store(uint8_t *base, uint32_t ea, uint32_t v) { *reinterpret_cast<uint32_t *>(base + ea) = __builtin_bswap32(v); }
+uint32_t Load(uint8_t *base, uint32_t ea) { return __builtin_bswap32(*reinterpret_cast<const uint32_t *>(rex::memory::GuestPtr(base, ea))); }
+void Store(uint8_t *base, uint32_t ea, uint32_t v) { *reinterpret_cast<uint32_t *>(rex::memory::GuestPtr(base, ea)) = __builtin_bswap32(v); }
 
 struct Native {
   z_stream z{};
@@ -86,7 +86,7 @@ Native *Find(uint32_t strm) {
 
 // inflateInit2_(strm, windowBits, version, stream_size): the guest's own version and size checks kept (a '1' and 56).
 int32_t Init(uint8_t *base, uint32_t strm, int32_t window_bits, uint32_t version, int32_t stream_size) {
-  if (!version || base[version] != '1' || stream_size != 56)
+  if (!version || *rex::memory::GuestPtr(base, version) != '1' || stream_size != 56)
     return Z_VERSION_ERROR;
   if (!strm)
     return Z_STREAM_ERROR;
@@ -124,9 +124,9 @@ int32_t Inflate(uint8_t *base, uint32_t strm, int32_t flush) {
   z_stream &z = n->z;
   const uint32_t next_in = Load(base, strm + kNext_in), avail_in = Load(base, strm + kAvail_in);
   const uint32_t next_out = Load(base, strm + kNext_out), avail_out = Load(base, strm + kAvail_out);
-  z.next_in = avail_in ? base + next_in : reinterpret_cast<Bytef *>(base);
+  z.next_in = avail_in ? rex::memory::GuestPtr(base, next_in) : reinterpret_cast<Bytef *>(base);
   z.avail_in = avail_in;
-  z.next_out = avail_out ? base + next_out : reinterpret_cast<Bytef *>(base);
+  z.next_out = avail_out ? rex::memory::GuestPtr(base, next_out) : reinterpret_cast<Bytef *>(base);
   z.avail_out = avail_out;
   const int64_t t0 = NowNs();
   if (fnxf_xiii::LoadWatchOn())  // fnxf_xiii (2026-11-16): has its input changed since it was read?

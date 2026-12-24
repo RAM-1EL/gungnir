@@ -154,19 +154,19 @@ void TextsInit() {
 extern "C" REX_FUNC(sub_824E1AA0) {
   if (fnxf_xiii::g_active.load(std::memory_order_acquire)) {
     const uint32_t node = ctx.r3.u32, index = ctx.r4.u32, buffer = ctx.r5.u32, size = ctx.r6.u32;
-    auto load32 = [&](uint32_t ea) { return __builtin_bswap32(*reinterpret_cast<const uint32_t *>(base + ea)); };
+    auto load32 = [&](uint32_t ea) { return __builtin_bswap32(*reinterpret_cast<const uint32_t *>(rex::memory::GuestPtr(base, ea))); };
     const uint32_t keys = load32(node + 44);
     const uint32_t key = keys ? load32(keys + 4 * index) : 0;
     if (key) {
-      auto it = fnxf_xiii::g_texts.find(reinterpret_cast<const char *>(base + key));
+      auto it = fnxf_xiii::g_texts.find(reinterpret_cast<const char *>(rex::memory::GuestPtr(base, key)));
       if (it != fnxf_xiii::g_texts.end()) {
         const std::string &t = it->second;
         uint32_t length = uint32_t(t.size());
         if (buffer) {
           const uint32_t n = std::min(length, size);
-          std::memcpy(base + buffer, t.data(), n);
+          std::memcpy(rex::memory::GuestPtr(base, buffer), t.data(), n);
           if (n < length && n) {  // cut as the game cuts: its last byte a NUL
-            base[buffer + n - 1] = 0;
+            *rex::memory::GuestPtr(base, buffer + n - 1) = 0;
             length = n;
           }
         }
@@ -176,8 +176,8 @@ extern "C" REX_FUNC(sub_824E1AA0) {
       if (buffer && REXCVAR_GET(log_diagnostics)) {
         // fnxf_xiii (2026-11-01): a text the pack has no text for: its key and the game's own text, once a key.
         __imp__sub_824E1AA0(ctx, base);
-        const std::string name(reinterpret_cast<const char *>(base + key));
-        const char *own = reinterpret_cast<const char *>(base + buffer);
+        const std::string name(reinterpret_cast<const char *>(rex::memory::GuestPtr(base, key)));
+        const char *own = reinterpret_cast<const char *>(rex::memory::GuestPtr(base, buffer));
         static std::mutex m;
         static std::unordered_set<std::string> seen;
         std::lock_guard lock(m);

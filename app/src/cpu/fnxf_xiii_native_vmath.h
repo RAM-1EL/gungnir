@@ -28,15 +28,17 @@
 
 #include <cstdint>
 
+#include <rex/system/xmemory.h>
+
 namespace fnxf_xiii::native_vmath {
 
 using V = float32x4_t;
 
 inline V Load(const uint8_t *base, uint32_t ea) {
-  return vreinterpretq_f32_u8(vrev32q_u8(vld1q_u8(base + (ea & ~0xFu))));
+  return vreinterpretq_f32_u8(vrev32q_u8(vld1q_u8(rex::memory::GuestPtr(base, (ea & ~0xFu)))));
 }
 inline void Store(uint8_t *base, uint32_t ea, V v) {
-  vst1q_u8(base + (ea & ~0xFu), vrev32q_u8(vreinterpretq_u8_f32(v)));
+  vst1q_u8(rex::memory::GuestPtr(base, (ea & ~0xFu)), vrev32q_u8(vreinterpretq_u8_f32(v)));
   // fnxf_xiii (2026-10-24): the store card of the block's page, as the generated stvx does (tools/store_cards.py; the
   // cards are the guest window's first MB, at base).
   base[(ea & ~0xFu) >> 12] = 0;

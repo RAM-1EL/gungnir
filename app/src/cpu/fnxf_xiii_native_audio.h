@@ -19,11 +19,13 @@
 #include <cstdint>
 #include <cstring>
 
+#include <rex/system/xmemory.h>
+
 namespace fnxf_xiii::native_audio {
 
 inline float LoadF(const uint8_t *base, uint32_t ea) {
   uint32_t u;
-  std::memcpy(&u, base + ea, 4);
+  std::memcpy(&u, rex::memory::GuestPtr(base, ea), 4);
   u = __builtin_bswap32(u);
   float f;
   std::memcpy(&f, &u, 4);
@@ -31,7 +33,7 @@ inline float LoadF(const uint8_t *base, uint32_t ea) {
 }
 inline uint32_t LoadU(const uint8_t *base, uint32_t ea) {
   uint32_t u;
-  std::memcpy(&u, base + ea, 4);
+  std::memcpy(&u, rex::memory::GuestPtr(base, ea), 4);
   return __builtin_bswap32(u);
 }
 inline float ToS(double v);
@@ -40,7 +42,7 @@ inline void StoreF(uint8_t *base, uint32_t ea, double v) {
   uint32_t u;
   std::memcpy(&u, &f, 4);
   u = __builtin_bswap32(u);
-  std::memcpy(base + ea, &u, 4);
+  std::memcpy(rex::memory::GuestPtr(base, ea), &u, 4);
   base[ea >> 12] = 0;  // the store card (REX_CARD)
 }
 // One instruction each, in the form and operand order the Switch build's objects of the originals have (GCC chose
@@ -124,7 +126,7 @@ template <class Ctx> void FilterMono(Ctx &ctx, uint8_t *base) {
     uint32_t u;
     std::memcpy(&u, &low_raw, 4);
     u = __builtin_bswap32(u);
-    std::memcpy(base + low_p, &u, 4);
+    std::memcpy(rex::memory::GuestPtr(base, low_p), &u, 4);
     base[low_p >> 12] = 0;
   }
   StoreF(base, band_p, f0);

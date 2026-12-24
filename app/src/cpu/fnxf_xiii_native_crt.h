@@ -12,10 +12,15 @@
 
 namespace fnxf_xiii::native_crt {
 
-inline uint8_t *P(uint8_t *base, uint32_t a) { return base + a; }
-inline uint32_t G(uint8_t *base, const void *p) {
-  return uint32_t(reinterpret_cast<const uint8_t *>(p) - base);
+// Always through GuestPtr: on the Switch 2 the physical views (0xC0000000, 0xE0000000) fold onto one, and base + a is past
+// the end of guest memory there (heard as crackles: the sound mixer's copies of under 16 bytes read the port's own heap).
+inline uint8_t *P(uint8_t *base, uint32_t a) { return rex::memory::GuestPtr(base, a); }
+// The guest address of p, found in the string or block at guest address from (in the same view as from).
+inline uint32_t G(uint8_t *base, const void *p, uint32_t from) {
+  return from + uint32_t(reinterpret_cast<const uint8_t *>(p) - P(base, from));
 }
+// The address in the one view the memory really sits in: two views of the same bytes compare equal.
+inline uint32_t Folded(uint32_t a) { return uint32_t(a + rex::memory::detail::PhysicalHostOffset(a)); }
 inline int32_t Sign(int r) { return (r > 0) - (r < 0); }
 // fnxf_xiii (2026-10-24): a host write of guest memory marks its pages' store cards (rex/system/xmemory.h), as the
 // game's own stores do (tools/store_cards.py): the cards are the guest window's first MB, at base.
@@ -40,7 +45,7 @@ inline uint32_t Memset(uint8_t *base, uint32_t d, uint32_t c, uint32_t n) {
 }
 inline uint32_t Memchr(uint8_t *base, uint32_t p, uint32_t c, uint32_t n) {
   const void *r = std::memchr(P(base, p), int(c & 0xFF), n);
-  return r ? G(base, r) : 0;
+  return r ? G(base, r, p) : 0;
 }
 inline int32_t MemcmpSign(uint8_t *base, uint32_t a, uint32_t b, uint32_t n) {
   return Sign(std::memcmp(P(base, a), P(base, b), n));
@@ -65,15 +70,15 @@ inline uint32_t Strcat(uint8_t *base, uint32_t d, uint32_t s) {
 }
 inline uint32_t Strchr(uint8_t *base, uint32_t s, uint32_t c) {
   const char *r = std::strchr(reinterpret_cast<char *>(P(base, s)), int(char(c)));
-  return r ? G(base, r) : 0;
+  return r ? G(base, r, s) : 0;
 }
 inline uint32_t Strrchr(uint8_t *base, uint32_t s, uint32_t c) {
   const char *r = std::strrchr(reinterpret_cast<char *>(P(base, s)), int(char(c)));
-  return r ? G(base, r) : 0;
+  return r ? G(base, r, s) : 0;
 }
 inline uint32_t Strstr(uint8_t *base, uint32_t h, uint32_t n) {
   const char *r = std::strstr(reinterpret_cast<char *>(P(base, h)), reinterpret_cast<char *>(P(base, n)));
-  return r ? G(base, r) : 0;
+  return r ? G(base, r, h) : 0;
 }
 inline int32_t StrcmpSign(uint8_t *base, uint32_t a, uint32_t b) {
   return Sign(std::strcmp(reinterpret_cast<char *>(P(base, a)), reinterpret_cast<char *>(P(base, b))));
@@ -93,6 +98,7 @@ inline int32_t StrncmpSign(uint8_t *base, uint32_t a, uint32_t b, uint32_t n) {
 // lines.
 
 inline bool Overlap(uint32_t a, uint64_t an, uint32_t b, uint64_t bn) {
+  a = Folded(a), b = Folded(b);
   return an && bn && uint64_t(a) < uint64_t(b) + bn && uint64_t(b) < uint64_t(a) + an;
 }
 

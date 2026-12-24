@@ -27,7 +27,7 @@ REX_EXTERN(__imp__sub_823ABEC8);  // (body, on)
 
 namespace {
 uint32_t Load32(const uint8_t *base, uint32_t ea) {
-  return __builtin_bswap32(*reinterpret_cast<const uint32_t *>(base + ea));
+  return __builtin_bswap32(*reinterpret_cast<const uint32_t *>(rex::memory::GuestPtr(base, ea)));
 }
 
 std::vector<std::string> Entries() {
@@ -68,7 +68,7 @@ std::string Name(PPCContext &ctx, uint8_t *base, uint32_t body) {
   ctx.lr = lr;
   if (!name)
     return {};
-  const char *s = reinterpret_cast<const char *>(base + name);
+  const char *s = reinterpret_cast<const char *>(rex::memory::GuestPtr(base, name));
   return std::string(s, strnlen(s, 128));
 }
 }  // namespace

@@ -52,10 +52,10 @@ extern "C" REX_FUNC(sub_824E0438) {
   static const bool on = REXCVAR_GET(fnxf_xiii_switch_device_name);
   if (!on)
     return;
-  const uint32_t text = __builtin_bswap32(*reinterpret_cast<const uint32_t *>(base + object + 4));
+  const uint32_t text = __builtin_bswap32(*reinterpret_cast<const uint32_t *>(rex::memory::GuestPtr(base, object + 4)));
   if (!text)
     return;
-  char *p = reinterpret_cast<char *>(base + text);
+  char *p = reinterpret_cast<char *>(rex::memory::GuestPtr(base, text));
   const size_t length = std::strlen(p);
   constexpr size_t kLength = sizeof(kName) - 1;
   if (length < kLength || std::memcmp(p, kName, kLength) == 0)
@@ -112,10 +112,10 @@ extern "C" REX_FUNC(sub_82461588) {
   // Two callers up from the guest stack's back chain (each saved its LR at -8 of the frame above).
   uint32_t up[2] = {0, 0}, frame = ctx.r1.u32;
   for (int i = 0; i < 2 && frame && frame < 0xF0000000u; ++i) {
-    frame = __builtin_bswap32(*reinterpret_cast<const uint32_t *>(base + frame));
+    frame = __builtin_bswap32(*reinterpret_cast<const uint32_t *>(rex::memory::GuestPtr(base, frame)));
     if (!frame || frame >= 0xF0000000u)
       break;
-    up[i] = __builtin_bswap32(*reinterpret_cast<const uint32_t *>(base + frame - 8));
+    up[i] = __builtin_bswap32(*reinterpret_cast<const uint32_t *>(rex::memory::GuestPtr(base, frame - 8)));
   }
   __imp__sub_82461588(ctx, base);
   static std::atomic<int> n{0};

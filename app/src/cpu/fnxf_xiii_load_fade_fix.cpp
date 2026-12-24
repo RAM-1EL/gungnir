@@ -38,14 +38,14 @@ constexpr uint32_t kMainStateNames = 0x82A5E370;  // the main states' names, by 
 constexpr uint32_t kZoneStateNames = 0x82A5B500;  // the zone states' names (sub_82448EC8's log)
 
 uint32_t Load32(const uint8_t *base, uint32_t ea) {
-  return __builtin_bswap32(*reinterpret_cast<const uint32_t *>(base + ea));
+  return __builtin_bswap32(*reinterpret_cast<const uint32_t *>(rex::memory::GuestPtr(base, ea)));
 }
 // A state's name from its table (empty for an index out of reason).
 const char *StateName(const uint8_t *base, uint32_t table, uint32_t index) {
   if (index > 256)
     return "";
   const uint32_t p = Load32(base, table + index * 4);
-  return p ? reinterpret_cast<const char *>(base + p) : "";
+  return p ? reinterpret_cast<const char *>(rex::memory::GuestPtr(base, p)) : "";
 }
 
 std::mutex g_mutex;
@@ -102,14 +102,14 @@ extern "C" REX_FUNC(sub_82618DC8) {
     // and the conversion's own below it); the registers as they were afterwards.
     const PPCContext saved = ctx;
     const uint32_t buffer = (ctx.r1.u32 - 0x200) & ~15u;
-    std::memset(base + buffer, 0, 64);
+    std::memset(rex::memory::GuestPtr(base, buffer), 0, 64);
     ctx.r3.u64 = saved.r5.u64;
     ctx.r4.u64 = buffer;
     ctx.r1.u64 = buffer - 0x200;
     __imp__sub_8243BB18(ctx, base);
     ctx = saved;
     char name[65] = {};
-    std::memcpy(name, base + buffer, 64);
+    std::memcpy(name, rex::memory::GuestPtr(base, buffer), 64);
     if (std::strcmp(name, "DistanceCinema") == 0) {
       std::lock_guard lock(g_mutex);
       if (g_armed && g_event_end) {

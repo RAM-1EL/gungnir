@@ -41,6 +41,6 @@ extern "C" REX_FUNC(sub_8243FB80) {
   const uint32_t asked = g_asked.load(std::memory_order_relaxed);
   if (ctx.r3.u32 != 0 || asked == 0 || disc_out == 0)
     return;
-  *reinterpret_cast<uint32_t *>(base + disc_out) = __builtin_bswap32(asked);  // the guest's big-endian word
+  *reinterpret_cast<uint32_t *>(rex::memory::GuestPtr(base, disc_out)) = __builtin_bswap32(asked);  // the guest's big-endian word
   if (REXCVAR_GET(log_diagnostics)) REXLOG_INFO("[disc] disc {} reported in (every disc is the game folder)", asked);
 }

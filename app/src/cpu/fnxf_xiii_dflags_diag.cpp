@@ -62,7 +62,7 @@ Wanted Parse() {
 extern "C" REX_FUNC(sub_82725728) {
   static const Wanted wanted = Parse();
   if (wanted.any) {
-    auto *words = reinterpret_cast<uint32_t *>(base + kDflags);
+    auto *words = reinterpret_cast<uint32_t *>(rex::memory::GuestPtr(base, kDflags));
     for (int i = 0; i < kWords; ++i)
       if (wanted.mask[i])
         words[i] = __builtin_bswap32(__builtin_bswap32(words[i]) | wanted.mask[i]);

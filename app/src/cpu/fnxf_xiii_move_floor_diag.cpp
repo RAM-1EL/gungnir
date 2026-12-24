@@ -52,7 +52,7 @@ REX_EXTERN(__imp__sub_828A7200);  // body collision on / off (r3 body, r4 on): p
 namespace {
 uint32_t Load32(const uint8_t *base, uint32_t ea) {
   uint32_t v;
-  std::memcpy(&v, base + ea, 4);
+  std::memcpy(&v, rex::memory::GuestPtr(base, ea), 4);
   return __builtin_bswap32(v);
 }
 float LoadF(const uint8_t *base, uint32_t ea) {
@@ -162,7 +162,7 @@ bool Readable(const uint8_t *base, uint32_t ea, uint32_t length) {
   for (uint32_t page = ea & ~0xFFFu; page < ea + length; page += 0x1000) {
     size_t len = 0x1000;
     rex::memory::PageAccess access;
-    if (!rex::memory::QueryProtect(const_cast<uint8_t *>(base + page), len, access) ||
+    if (!rex::memory::QueryProtect(const_cast<uint8_t *>(rex::memory::GuestPtr(base, page)), len, access) ||
         (static_cast<int>(access) & static_cast<int>(rex::memory::PageAccess::kReadOnly)) == 0)
       return false;
   }
@@ -366,7 +366,7 @@ extern "C" REX_FUNC(sub_82948288) {
   --t_in_clip;
   if (!clip || !data)
     return;
-  if (base[data + 60] || base[data + 61] || base[data + 62]) {
+  if (*rex::memory::GuestPtr(base, data + 60) || *rex::memory::GuestPtr(base, data + 61) || *rex::memory::GuestPtr(base, data + 62)) {
     for (int i = 0; i < 3; ++i)
       g_last_pos[i].store(Load32(base, clip + 140 + 4 * i), std::memory_order_relaxed);
     g_have_pos.store(true, std::memory_order_relaxed);
@@ -377,7 +377,7 @@ extern "C" REX_FUNC(sub_82948288) {
   std::string axes;
   static const char *const kAxis[9] = {"px", "py", "pz", "rx", "ry", "rz", "sx", "sy", "sz"};
   for (int i = 0; i < 9; ++i)
-    if (base[data + 60 + i])
+    if (*rex::memory::GuestPtr(base, data + 60 + i))
       axes += std::string(axes.empty() ? "" : ",") + kAxis[i];
   float v[9];
   for (int i = 0; i < 9; ++i)
@@ -392,7 +392,7 @@ extern "C" REX_FUNC(sub_82948288) {
 namespace {
 void Store32(uint8_t *base, uint32_t ea, uint32_t v) {
   v = __builtin_bswap32(v);
-  std::memcpy(base + ea, &v, 4);
+  std::memcpy(rex::memory::GuestPtr(base, ea), &v, 4);
 }
 // Raises Lightning's new position at the blocked spot by fnxf_xiii_diag_lift_lightning (see the cvar).
 void LiftLightning(uint8_t *base, uint32_t body, uint32_t p, uint32_t lr) {

@@ -27,7 +27,7 @@ REX_EXTERN(__imp__sub_827391E8);  // the vertex write
 namespace {
 float LoadF(const uint8_t *base, uint32_t ea) {
   uint32_t v;
-  std::memcpy(&v, base + ea, 4);
+  std::memcpy(&v, rex::memory::GuestPtr(base, ea), 4);
   v = __builtin_bswap32(v);
   float f;
   std::memcpy(&f, &v, 4);

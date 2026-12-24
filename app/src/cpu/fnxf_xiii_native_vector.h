@@ -29,12 +29,12 @@ namespace fnxf_xiii::native_vector {
 
 inline uint32_t LoadU32(const uint8_t *base, uint32_t a) {
   uint32_t v;
-  std::memcpy(&v, base + a, 4);
+  std::memcpy(&v, rex::memory::GuestPtr(base, a), 4);
   return __builtin_bswap32(v);
 }
 inline void StoreU32(uint8_t *base, uint32_t a, uint32_t v) {
   v = __builtin_bswap32(v);
-  std::memcpy(base + a, &v, 4);
+  std::memcpy(rex::memory::GuestPtr(base, a), &v, 4);
   native_crt::Wrote(base, a, 4);
 }
 // [a, a + an) and [b, b + bn) share a byte (64-bit sums: no wrap).
@@ -83,12 +83,12 @@ bool NewBuffer(Ctx &ctx, uint8_t *base, Resolve &&resolve, uint32_t vec, uint32_
     native_crt::Memmove(base, p, begin, at);
     for (uint32_t i = 0; i < n; ++i)
       if (p + at + i) {
-        base[p + at + i] = base[val];
+        *rex::memory::GuestPtr(base, p + at + i) = *rex::memory::GuestPtr(base, val);
         native_crt::Wrote(base, p + at + i, 1);
       }
   } else {
     native_crt::Memmove(base, p, begin, at);
-    native_crt::Memset(base, p + at, base[val], n);
+    native_crt::Memset(base, p + at, *rex::memory::GuestPtr(base, val), n);
   }
   native_crt::Memmove(base, p + at + n, begin + at, used - at);
   if (begin) {
@@ -120,7 +120,7 @@ template <class Ctx, class Resolve> bool CallFillInsert(Ctx &ctx, uint8_t *base,
   if (pos == end) {
     if (Touches(end, n, val, 1) || Touches(end, n, vec, 12)) return false;
     if (uint64_t(end) + n > 0x100000000ull) return false;
-    native_crt::Memset(base, end, base[val], n);
+    native_crt::Memset(base, end, *rex::memory::GuestPtr(base, val), n);
     StoreU32(base, vec + 4, end + n);
     return true;
   }
@@ -130,7 +130,7 @@ template <class Ctx, class Resolve> bool CallFillInsert(Ctx &ctx, uint8_t *base,
   // Written: [pos, end + n). The byte is read during the fill, after the move.
   if (Touches(pos, tail + n, val, 1) || Touches(pos, tail + n, vec, 12)) return false;
   native_crt::Memmove(base, pos + n, pos, tail);
-  native_crt::Memset(base, pos, base[val], n);
+  native_crt::Memset(base, pos, *rex::memory::GuestPtr(base, val), n);
   StoreU32(base, vec + 4, end + n);
   return true;
 }

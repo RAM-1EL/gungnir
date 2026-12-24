@@ -42,7 +42,7 @@ bool On() {
   static const bool on = REXCVAR_GET(fnxf_xiii_skip_boot_prompts);
   return on;
 }
-void Store16(uint8_t *base, uint32_t ea, uint16_t v) { *reinterpret_cast<uint16_t *>(base + ea) = __builtin_bswap16(v); }
+void Store16(uint8_t *base, uint32_t ea, uint16_t v) { *reinterpret_cast<uint16_t *>(rex::memory::GuestPtr(base, ea)) = __builtin_bswap16(v); }
 }  // namespace
 
 extern "C" REX_FUNC(sub_82984A18) {
@@ -52,8 +52,8 @@ extern "C" REX_FUNC(sub_82984A18) {
     Store16(base, keystroke + 0, 0x5800);   // VK_PAD_A
     Store16(base, keystroke + 2, 0);
     Store16(base, keystroke + 4, 0x0001);   // XINPUT_KEYSTROKE_KEYDOWN
-    base[keystroke + 6] = 0;                // player 1
-    base[keystroke + 7] = 0;
+    *rex::memory::GuestPtr(base, keystroke + 6) = 0;                // player 1
+    *rex::memory::GuestPtr(base, keystroke + 7) = 0;
     ctx.r3.u64 = 0;                         // ERROR_SUCCESS
     static std::atomic<bool> logged{false};
     if (!logged.exchange(true))
@@ -134,7 +134,7 @@ bool SoundDiagOn() {
   return on;
 }
 uint32_t Load32(const uint8_t *base, uint32_t ea) {
-  return __builtin_bswap32(*reinterpret_cast<const uint32_t *>(base + ea));
+  return __builtin_bswap32(*reinterpret_cast<const uint32_t *>(rex::memory::GuestPtr(base, ea)));
 }
 // The return addresses above the current call: the caller's caller saved its LR at -8 of the frame its back chain
 // points to (the generated prologues' "stw r12,-8(r1)").
@@ -192,7 +192,7 @@ extern "C" REX_FUNC(sub_825FD140) {
       char key[17] = {};
       if (ctx.r4.u32)
         for (int i = 0; i < 16; ++i) {
-          const char c = char(base[ctx.r4.u32 + i]);
+          const char c = char(*rex::memory::GuestPtr(base, ctx.r4.u32 + i));
           key[i] = (c >= 32 && c < 127) ? c : (c ? '.' : '\0');
           if (!c)
             break;
