@@ -82,6 +82,7 @@ constexpr size_t kMinQueuedFrames = 2;
 void FoldUnclamped(float* output, const float* input, size_t n, const StereoFold& fold, float gain) {
   const float scale = fold.scale * gain;
 #if defined(REX_AUDIO_DIAG)
+  AudioDiagGameFrame(input);
   float peaks[6] = {};
 #endif
   for (size_t i = 0; i < n; ++i) {
@@ -502,6 +503,7 @@ void SwitchAudioSystem::FillAndAppend(size_t buffer_index) {
   RexSwitchPerfMax(23, static_cast<u64>(std::min(pico, 100.0f) * 10000.0f));
 #if REX_PLATFORM_SWITCH2
 #if defined(REX_AUDIO_DIAG)
+  AudioDiagOutput(output.mix.data(), kBufferSamples);
   AudioDiagGain(lowest_gain);
 #endif
   armDCacheFlush(samples, kBufferBytes);

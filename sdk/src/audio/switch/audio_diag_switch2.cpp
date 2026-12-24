@@ -2,6 +2,8 @@
 #include <rex/audio/switch/audio_diag.h>
 
 #if defined(REX_AUDIO_DIAG)
+#include <rex/audio/switch/audio_spike.h>
+
 #include <switch.h>
 
 #include <algorithm>
@@ -9,6 +11,7 @@
 #include <cmath>
 #include <cstdarg>
 #include <cstdio>
+#include <cstring>
 
 extern "C" const char* RexSwitchLogDir(void);
 
@@ -51,6 +54,51 @@ __attribute__((format(printf, 1, 2))) void Line(const char* format, ...) {
   std::fclose(f);
 }
 
+// The spikes found: written by the audio threads, printed by the report's own (the SD card is slow).
+enum Stage { kDecoder, kRing, kGame, kOutput, kStages };
+struct Event {
+  std::atomic<uint32_t> ready{0};
+  uint32_t stage, id, channel, block, ms;
+  uint32_t words[8];
+};
+constexpr uint32_t kEvents = 24;  // printed at most, a report
+Event g_events[kEvents];
+std::atomic<uint32_t> g_event_next{0};
+std::atomic<uint32_t> g_found[kStages], g_looked[kStages];
+
+void Found(Stage stage, uint32_t id, uint32_t channel, uint32_t block, const void* words) {
+  g_found[stage].fetch_add(1, std::memory_order_relaxed);
+  const uint32_t n = g_event_next.fetch_add(1, std::memory_order_relaxed);
+  if (n >= kEvents) return;
+  Event& e = g_events[n];
+  e.stage = stage;
+  e.id = id;
+  e.channel = channel;
+  e.block = block;
+  e.ms = uint32_t(armTicksToNs(armGetSystemTick() - g_start) / 1000000);
+  std::memcpy(e.words, words, sizeof(e.words));
+  e.ready.store(1, std::memory_order_release);
+}
+
+void ReportSpikes() {
+  uint32_t f[kStages], l[kStages], total = 0;
+  for (int i = 0; i < kStages; ++i) {
+    f[i] = g_found[i].exchange(0);
+    l[i] = g_looked[i].exchange(0);
+    total += f[i];
+  }
+  Line("  %sspikes: decoder %u of %u, changed in memory %u of %u, game %u of %u, output %u of %u", total ? "* " : "",
+       f[0], l[0], f[1], l[1], f[2], l[2], f[3], l[3]);
+  for (Event& e : g_events) {
+    if (!e.ready.load(std::memory_order_acquire)) continue;
+    Line("    %c at %u.%03u id %u ch %u block %u: %08X %08X %08X %08X %08X %08X %08X %08X", "DRGO"[e.stage],
+         e.ms / 1000, e.ms % 1000, e.id, e.channel, e.block, e.words[0], e.words[1], e.words[2], e.words[3],
+         e.words[4], e.words[5], e.words[6], e.words[7]);
+    e.ready.store(0, std::memory_order_relaxed);
+  }
+  g_event_next.store(0, std::memory_order_release);
+}
+
 void Report() {
   const uint32_t buffers = g_buffers.exchange(0);
   if (!buffers) return;
@@ -64,6 +112,7 @@ void Report() {
        appletGetOperationMode() == AppletOperationMode_Console ? "docked " : "handheld ",
        over || missing || dry || steps ? "* " : "", buffers, peak / 1e4, over, limited, gain / 1e4, missing, dry, steps,
        qmin == 999 ? 0 : qmin, qmax, c[0] / 1e4, c[1] / 1e4, c[2] / 1e4, c[3] / 1e4, c[4] / 1e4, c[5] / 1e4);
+  ReportSpikes();
 }
 
 void Main(void*) {
@@ -134,6 +183,98 @@ void AudioDiagQueue(size_t frames) {
   Max(g_queue_max, uint32_t(frames));
 }
 void AudioDiagMissing() { g_missing.fetch_add(1, std::memory_order_relaxed); }
+namespace {
+constexpr uint32_t kContexts = 320, kBlock = 256, kBlocks = 32;
+float g_decoded_tail[kContexts][2][16];
+struct RingCopy {
+  const uint8_t* ring;
+  uint32_t capacity;
+  uint32_t written;  // a bit per 256-byte block copied below
+  uint8_t copy[kBlocks * kBlock];
+};
+RingCopy g_rings[kContexts];
+float g_game_tail[6][16], g_output_tail[2][16];
+}  // namespace
+
+// The three below run under the context's lock.
+void AudioDiagDecoded(uint32_t context, const float* const* planes, uint32_t channels) {
+  if (context >= kContexts) return;
+  g_looked[kDecoder].fetch_add(1, std::memory_order_relaxed);
+  for (uint32_t c = 0; c < std::min(channels, 2u); ++c) {
+    if (SpikeAtStart(g_decoded_tail[context][c], planes[c])) Found(kDecoder, context, c, 0, planes[c]);
+    std::memcpy(g_decoded_tail[context][c], planes[c] + 512 - 16, sizeof(g_decoded_tail[context][c]));
+  }
+}
+
+void AudioDiagRingWritten(uint32_t context, const uint8_t* ring, uint32_t capacity, uint32_t offset, uint32_t bytes) {
+  if (context >= kContexts || !capacity || capacity > kBlocks * kBlock) return;
+  RingCopy& r = g_rings[context];
+  if (r.ring != ring || r.capacity != capacity) {
+    r.ring = ring;
+    r.capacity = capacity;
+    r.written = 0;
+  }
+  for (uint32_t i = 0; i < bytes / kBlock; ++i) {
+    const uint32_t at = (offset + i * kBlock) % capacity;
+    std::memcpy(r.copy + at, ring + at, kBlock);
+    r.written |= 1u << (at / kBlock);
+  }
+}
+
+// Only what the game has not read yet: its own again after that.
+void AudioDiagRingCheck(uint32_t context, const uint8_t* ring, uint32_t capacity, uint32_t read, uint32_t write) {
+  if (context >= kContexts || !capacity || capacity > kBlocks * kBlock) return;
+  RingCopy& r = g_rings[context];
+  if (r.ring != ring || r.capacity != capacity) return;
+  for (uint32_t at = read; at != write; at = (at + kBlock) % capacity) {
+    if (!(r.written & (1u << (at / kBlock)))) continue;
+    g_looked[kRing].fetch_add(1, std::memory_order_relaxed);
+    if (std::memcmp(r.copy + at, ring + at, kBlock) == 0) continue;
+    uint32_t first = 0;
+    while (r.copy[at + first] == ring[at + first]) ++first;
+    first = std::min(first & ~3u, kBlock - 32);
+    Found(kRing, context, first, at / kBlock, ring + at + first);
+    std::memcpy(r.copy + at, ring + at, kBlock);
+  }
+}
+
+void AudioDiagRingForget(uint32_t context) {
+  if (context >= kContexts) return;
+  g_rings[context].written = 0;
+  std::memset(g_decoded_tail[context], 0, sizeof(g_decoded_tail[context]));
+}
+
+void AudioDiagGameFrame(const float* frame) {
+  g_looked[kGame].fetch_add(1, std::memory_order_relaxed);
+  for (uint32_t c = 0; c < 6; ++c) {
+    float x[16 + 256];
+    std::memcpy(x, g_game_tail[c], sizeof(g_game_tail[c]));
+    for (uint32_t i = 0; i < 256; ++i) {
+      uint32_t bits;
+      std::memcpy(&bits, frame + c * 256 + i, 4);
+      bits = __builtin_bswap32(bits);
+      std::memcpy(x + 16 + i, &bits, 4);
+    }
+    for (uint32_t b = 0; b < 256; b += 64)
+      if (SpikeAtStart(x + b, x + 16 + b)) Found(kGame, 0, c, b, x + 16 + b);
+    std::memcpy(g_game_tail[c], x + 256, sizeof(g_game_tail[c]));
+  }
+}
+
+void AudioDiagOutput(const float* stereo, size_t n) {
+  g_looked[kOutput].fetch_add(1, std::memory_order_relaxed);
+  for (uint32_t c = 0; c < 2; ++c) {
+    float before[16], x[24];
+    std::memcpy(before, g_output_tail[c], sizeof(before));
+    for (size_t b = 0; b + 24 <= n; b += 64) {
+      for (size_t i = 0; i < 24; ++i) x[i] = stereo[(b + i) * 2 + c];
+      if (SpikeAtStart(before, x)) Found(kOutput, 0, c, uint32_t(b), x);
+      for (size_t i = 0; i < 16; ++i) before[i] = stereo[(b + 48 + i) * 2 + c];
+    }
+    for (size_t i = 0; i < 16; ++i) g_output_tail[c][i] = stereo[(n - 16 + i) * 2 + c];
+  }
+}
+
 void AudioDiagDry() { g_dry.fetch_add(1, std::memory_order_relaxed); }
 
 }  // namespace rex::audio::nx

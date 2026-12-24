@@ -38,6 +38,8 @@
 #include <arm_neon.h>
 #endif
 
+#include <rex/audio/switch/audio_diag.h>  // empty without REX_AUDIO_DIAG
+
 extern "C" {
 #if REX_COMPILER_MSVC
 #pragma warning(push)
@@ -397,6 +399,10 @@ bool XmaContext::Work() {
   }
 
   memory::RingBuffer output_rb = PrepareOutputRingBuffer(&data);
+#if defined(REX_AUDIO_DIAG)
+  nx::AudioDiagRingCheck(id(), output_rb.buffer(), output_rb.capacity(), output_rb.read_offset(),
+                         output_rb.write_offset());
+#endif
   uint32_t output_bytes_written = 0;
 
   // Consume-only context: no input, just drain remaining subframes.
@@ -517,6 +523,9 @@ void XmaContext::ClearLocked(XMA_CONTEXT_DATA* data) {
 }
 
 void XmaContext::ResetDecoderState() {
+#if defined(REX_AUDIO_DIAG)
+  nx::AudioDiagRingForget(id());
+#endif
   ResetDumpXma(id());  // diagnostic audio_dump_xma_s
   // A freed or re-initialized context is a new logical stream, so the previous
   // wave's MDCT overlap-add tail must not survive into frame 0 of the next one.
@@ -831,9 +840,15 @@ uint32_t XmaContext::Consume(memory::RingBuffer* output_rb, const XMA_CONTEXT_DA
       ((kBytesPerFrameChannel / kOutputBytesPerBlock) << data->is_stereo) -
       current_frame_remaining_subframes_;
 
+#if defined(REX_AUDIO_DIAG)
+  const uint32_t diag_offset = output_rb->write_offset();
+#endif
   const uint32_t written = static_cast<uint32_t>(output_rb->Write(
       raw_frame_.data() + (kOutputBytesPerBlock * raw_frame_read_offset),
       subframes_to_write * kOutputBytesPerBlock));
+#if defined(REX_AUDIO_DIAG)
+  nx::AudioDiagRingWritten(id(), output_rb->buffer(), output_rb->capacity(), diag_offset, written);
+#endif
   // Diagnostic (audio_dump_xma_s): the blocks as they reach the game's buffer.
   DumpXma(id(), 1, GetSampleRate(data->sample_rate), data->is_stereo ? 2 : 1,
             raw_frame_.data() + (kOutputBytesPerBlock * raw_frame_read_offset), written);
@@ -1068,6 +1083,9 @@ void XmaContext::Decode(XMA_CONTEXT_DATA* data) {
     if (!data->is_stereo) {
       std::memset(raw_frame_.data() + kBytesPerFrameChannel, 0, raw_frame_.size() - kBytesPerFrameChannel);
     }
+#if defined(REX_AUDIO_DIAG)
+    nx::AudioDiagDecoded(id(), reinterpret_cast<const float* const*>(&av_frame_->data), data->is_stereo ? 2 : 1);
+#endif
     ConvertFrame(reinterpret_cast<const uint8_t**>(&av_frame_->data), bool(data->is_stereo),
                  raw_frame_.data());
     // Diagnostic (audio_dump_xma_s): the whole frame as it comes out of FFmpeg.

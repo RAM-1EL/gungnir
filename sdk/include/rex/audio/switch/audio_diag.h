@@ -4,6 +4,7 @@
 
 #if defined(REX_AUDIO_DIAG)
 #include <cstddef>
+#include <cstdint>
 
 namespace rex::audio::nx {
 void AudioDiagStart(bool protect);
@@ -15,5 +16,15 @@ void AudioDiagChannelPeaks(const float peaks[6]);
 void AudioDiagQueue(size_t frames);  // frames waiting, at each buffer
 void AudioDiagMissing();             // a client that was playing had no frame
 void AudioDiagDry();                 // the device had played every buffer
+
+// Where the crackle comes in (audio_spike.h). Each stage of a sound's way out is looked at, first to last:
+// D the XMA decoder's own output; R its blocks in the game's memory, found changed after they were written there;
+// G the 256-sample frames the game's mixer hands over; O the mix as it goes to the device.
+void AudioDiagDecoded(uint32_t context, const float* const* planes, uint32_t channels);  // 512 samples a channel
+void AudioDiagRingWritten(uint32_t context, const uint8_t* ring, uint32_t capacity, uint32_t offset, uint32_t bytes);
+void AudioDiagRingCheck(uint32_t context, const uint8_t* ring, uint32_t capacity, uint32_t read, uint32_t write);
+void AudioDiagRingForget(uint32_t context);
+void AudioDiagGameFrame(const float* big_endian_5_1);
+void AudioDiagOutput(const float* stereo, size_t n);
 }  // namespace rex::audio::nx
 #endif
